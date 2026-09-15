@@ -7,8 +7,10 @@ website:
     right:
       - text: About
         href: about.qmd
+
       - text: Research
         href: research.qmd
+
       - text: EPPS 6323
         menu:
           - text: Assignment 1
@@ -19,6 +21,16 @@ website:
             href: epps6323assignment3.qmd
           - text: Assignment 4
             href: epps6323assignment4.qmd
+
+      - text: EPPS 6302
+        menu:
+          - text: Assignment 1
+            href: epps6302assignment1.qmd
+          - text: Assignment 2
+            href: epps6302assignment2.qmd
+          - text: Assignment 3
+            href: epps6302assignment3.qmd
+
       - text: Labs
         menu:
           - text: Lab 1
@@ -27,6 +39,7 @@ website:
             href: Labs/Lab02.qmd
           - text: Lab 3
             href: Labs/Lab03.qmd
+
       - text: Reflections
         menu:
           - text: Weekly Reflections
