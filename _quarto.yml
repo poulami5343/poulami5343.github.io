@@ -30,6 +30,16 @@ website:
             href: epps6302assignment2.qmd
           - text: Assignment 3
             href: epps6302assignment3.qmd
+          - text: Assignment 4
+            href: epps6302assignment4.qmd
+          - text: Assignment 5
+            href: epps6302assignment5.qmd
+          - text: Assignment 6
+            href: epps6302assignment6.qmd
+          - text: Assignment 7
+            href: epps6302assignment7.qmd
+          - text: Assignment 8
+            href: epps6302assignment8.qmd
 
       - text: Labs
         menu:
