@@ -1,5 +1,210 @@
 ---
-title: "epps6302assignment3"
-format: html
+title: "EPPS 6302 · Assignment 3: ACS via tidycensus"
+subtitle: "Median household income and poverty in Texas counties, ACS 2024 5-year"
+date: last-modified
+execute:
+  echo: false
+  warning: false
+  message: false
+format:
+  html:
+    toc: true
+    toc-location: right
+    page-layout: full  
 ---
+# Assignment 3: American Community Survey Data
 
+**EPPS 6302: Methods of Data Collection and Production**
+
+## Introduction
+
+This assignment uses the American Community Survey (ACS) five-year estimates to examine geographic differences in household income and poverty. Using the tidycensus package in R, I retrieve census variables, create a geographic visualization, compare areas with high and low poverty rates, and examine margins of error to understand uncertainty in survey estimates.
+
+::: callout-note
+## Before rendering
+The Census API key was installed once from the Console with
+`census_api_key("…", install = TRUE)` and lives in `~/.Renviron`. It never appears in this file,
+and `.Renviron` is listed in `.gitignore`.
+:::
+
+## Setup
+
+```{r}
+#| label: setup
+library(tidycensus)
+library(tigris)
+library(sf)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(readr)
+library(knitr)
+
+options(tigris_use_cache = TRUE)   # caches map geometry (load_variables has no cache argument any more)
+```
+
+## Choosing variables
+
+```{r}
+#| label: vars
+vars <- load_variables(2024, "acs5")
+vars |> filter(name %in% c("B19013_001", "B17001_001", "B17001_002")) |>
+  select(name, label, concept) |> kable()
+```
+
+I use **B19013_001** (median household income) for the map, and the **poverty rate**
+B17001_002 / B17001_001 (people below poverty ÷ people for whom poverty status is determined)
+for the table. Using the denominator turns a count — which mostly tracks population — into a rate.
+
+## Download with geometry
+
+```{r}
+#| label: download
+state_abbr <- "TX"
+geo_level  <- "county"
+year_acs   <- 2024
+survey     <- "acs5"
+
+my_vars <- c(income = "B19013_001",
+             pov    = "B17001_002",
+             povden = "B17001_001")
+
+acs_wide <- get_acs(
+  geography = geo_level,
+  variables = my_vars,
+  state     = state_abbr,
+  year      = year_acs,
+  survey    = survey,
+  geometry  = TRUE,
+  output    = "wide"
+)
+
+# Derive the rate and propagate its MOE (90% level, as the Census Bureau publishes)
+acs_wide <- acs_wide |>
+  mutate(
+    NAME     = sub(", Texas$", "", NAME),
+    pov_rate = povE / povdenE,
+    pov_moe  = moe_prop(povE, povdenE, povM, povdenM),
+    pov_lo   = pmax(pov_rate - pov_moe, 0),
+    pov_hi   = pov_rate + pov_moe,
+    inc_cv   = (incomeM / 1.645) / incomeE        # coefficient of variation of income
+  )
+
+nrow(acs_wide)
+```
+
+## Map: median household income
+
+```{r}
+#| label: map
+#| fig-width: 8
+#| fig-height: 7
+ggplot(acs_wide) +
+  geom_sf(aes(fill = incomeE), color = "white", linewidth = 0.05) +
+  scale_fill_viridis_c(name = "Median household\nincome (US$)",
+                       labels = scales::label_dollar(scale = 1/1000, suffix = "k"),
+                       na.value = "grey85") +
+  labs(title = "Median household income by county, Texas",
+       subtitle = "ACS 2024 5-year estimates (2020–2024)",
+       caption = "Source: U.S. Census Bureau, ACS table B19013, via tidycensus") +
+  theme_void() +
+  theme(plot.title = element_text(size = 14, face = "bold"),
+        plot.caption = element_text(size = 8),
+        legend.position = "inside",
+        legend.position.inside = c(0.15, 0.2))
+```
+
+How reliable is that map? Share of counties by the coefficient of variation of their income estimate:
+
+```{r}
+#| label: cv
+acs_wide |> st_drop_geometry() |>
+  mutate(reliability = cut(inc_cv, c(-Inf, .12, .40, Inf),
+                           labels = c("high (CV < 12%)", "medium (12–40%)", "low (CV > 40%)"))) |>
+  count(reliability) |> mutate(share = scales::percent(n / sum(n), 0.1)) |> kable()
+```
+
+## Table: highest and lowest poverty rates, with margins of error
+
+```{r}
+#| label: table
+tab <- acs_wide |> st_drop_geometry() |>
+  select(NAME, pov_rate, pov_moe, pov_lo, pov_hi, povE, povM, povdenE)
+
+fmt <- function(d) d |>
+  transmute(County = NAME,
+            `Poverty rate` = scales::percent(pov_rate, 0.1),
+            `± MOE` = scales::percent(pov_moe, 0.1),
+            `90% CI` = paste0(scales::percent(pov_lo, 0.1), "–", scales::percent(pov_hi, 0.1)),
+            `People below poverty` = paste0(scales::comma(povE), " ± ", scales::comma(povM)),
+            `Universe` = scales::comma(povdenE))
+
+top10    <- tab |> arrange(desc(pov_rate)) |> slice_head(n = 10)
+bottom10 <- tab |> arrange(pov_rate)       |> slice_head(n = 10)
+
+kable(fmt(top10),    caption = "Ten Texas counties with the highest poverty rate")
+kable(fmt(bottom10), caption = "Ten Texas counties with the lowest poverty rate")
+```
+
+## Uncertainty check
+
+Two estimates whose 90% confidence intervals overlap cannot be confidently ranked against each other.
+Here I count every overlapping pair inside each table, and name the adjacent pair at the top.
+
+```{r}
+#| label: overlap
+overlaps <- function(d) {
+  p <- expand_grid(a = seq_len(nrow(d)), b = seq_len(nrow(d))) |> filter(a < b)
+  p |> mutate(A = d$NAME[a], B = d$NAME[b],
+              overlap = d$pov_lo[a] <= d$pov_hi[b] & d$pov_lo[b] <= d$pov_hi[a])
+}
+ov_top <- overlaps(top10)
+ov_bot <- overlaps(bottom10)
+
+c(top10_pairs_overlapping    = sum(ov_top$overlap), of = nrow(ov_top),
+  bottom10_pairs_overlapping = sum(ov_bot$overlap), of = nrow(ov_bot))
+
+# Can #1 be distinguished from #10?
+ov_top |> filter(a == 1, b == 10)
+```
+
+```{r}
+#| label: example-pair
+#| echo: false
+ex <- ov_top |> filter(overlap) |> slice_min(a + b, n = 1, with_ties = FALSE)
+r1 <- top10 |> filter(NAME == ex$A); r2 <- top10 |> filter(NAME == ex$B)
+pct <- function(x) scales::percent(x, 0.1)
+```
+
+**Example.** `r ex$A` County (`r pct(r1$pov_rate)`, 90% CI `r pct(r1$pov_lo)`–`r pct(r1$pov_hi)`)
+and `r ex$B` County (`r pct(r2$pov_rate)`, 90% CI `r pct(r2$pov_lo)`–`r pct(r2$pov_hi)`) have
+overlapping intervals. The ACS cannot tell us which of the two really has the higher poverty rate,
+so their order in the table — and the "rank" of most counties in it — is not a finding.
+Of the `r nrow(ov_top)` pairs in the top-ten table, `r sum(ov_top$overlap)` overlap. The table is
+better read as "a group of counties with high poverty" than as a ranking.
+
+## Save the tidy data
+
+```{r}
+#| label: save
+dir.create("data", showWarnings = FALSE)       # data/ is in .gitignore
+write_csv(st_drop_geometry(acs_wide), file.path("data", paste0("acs_", state_abbr, "_", year_acs, ".csv")))
+```
+
+## Methods note
+
+I used **Texas counties** (n = `r nrow(acs_wide)`) because counties cover the whole state at a
+readable scale; tracts would need a single metro area. The map shows **median household income**
+(B19013_001). The table uses a **poverty rate** built from B17001_002 over its universe B17001_001,
+because a count of poor people mostly measures population. The rate's margin of error was propagated
+with `moe_prop()`, and all MOEs are at the Census Bureau's 90% level.
+
+The MOEs change the interpretation substantially. Texas has many small rural counties, where the
+ACS sample is a few hundred households over five years. Their poverty MOEs run to several percentage
+points, so the extremes of both tables are partly a product of sampling noise: small counties are
+over-represented at the top *and* bottom of any ranking. Most adjacent counties in the tables have
+overlapping intervals, so the order within each table should not be reported as a ranking. On the
+map, `r acs_wide |> st_drop_geometry() |> summarise(scales::percent(mean(inc_cv > .12, na.rm = TRUE), 1)) |> pull()`
+of counties have an income coefficient of variation above 12%, so color differences between
+neighboring rural counties should be read cautiously. Finally, 5-year estimates average 2020–2024;
+they describe a period, not 2024.

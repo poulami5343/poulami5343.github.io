@@ -1,5 +1,290 @@
 ---
-title: "epps6302assignment2"
-format: html
+title: "EPPS 6302 · Assignment 2: Google Trends, two ways"
+date: last-modified
+execute:
+  echo: false
+  warning: false
+  message: false
 ---
+# Assignment 2: Google Trends — Two Approaches
 
+**EPPS 6302: Methods of Data Collection and Production**
+
+## Introduction
+
+This assignment examines Google search interest using two data collection approaches: manual downloads from the Google Trends website and automated retrieval through the `gtrendsR` package in R.
+
+I compare search interest across keywords, time periods, and query specifications. I also discuss the reproducibility and limitations of each approach, including restrictions encountered during automated data collection.
+
+## Query parameters (datasheet)
+
+The website CSVs were downloaded on November 30, 2026 (Central Time). The exact download times were not recorded. All four used United States, all categories, and web search.
+
+| File | Search terms | Time window | Collection date |
+|---|---|---|---|
+| `web_main.csv` | Trump, Kamala Harris, Election | Past 5 years | November 30, 2026 |
+| `web_90d.csv` | Trump, Kamala Harris, Election | Past 90 days | November 30, 2026 |
+| `web_drop.csv` | Trump, Kamala Harris | Past 5 years | November 30, 2026 |
+| `web_own.csv` | Immigration | Past 5 years | November 30, 2026 |
+
+Google Trends provides **normalized search-interest indices**, not numbers of searches. Values within each query are scaled to a maximum of 100. Independent queries cannot be compared directly without careful normalization.
+
+```{r}
+#| label: setup
+library(dplyr)
+library(tidyr)
+library(readr)
+library(stringr)
+library(ggplot2)
+
+hits_num <- function(x) {
+  x <- trimws(as.character(x))
+  suppressWarnings(as.numeric(ifelse(x == "<1", "0.5", x)))
+}
+
+read_trends_web <- function(path) {
+  if (!file.exists(path)) stop("Missing CSV: ", path)
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  start <- grep("^(Week|Day|Month|Time|Date),", lines)[1]
+  if (is.na(start)) stop("Cannot locate date header in ", path)
+  d <- read_csv(I(paste(lines[start:length(lines)], collapse = "\n")),
+                col_types = cols(.default = col_character()), show_col_types = FALSE)
+  names(d)[1] <- "date"
+  d |>
+    pivot_longer(-date, names_to = "keyword", values_to = "hits") |>
+    mutate(
+      keyword = str_trim(str_remove(keyword, ":.*$")),
+      date = as.Date(substr(date, 1, 10)),
+      hits = hits_num(hits)
+    )
+}
+
+interval <- function(d) {
+  dates <- sort(unique(d$date))
+  if (length(dates) < 2) return("unknown")
+  step <- median(as.numeric(diff(dates)))
+  if (step == 1) "daily" else if (step == 7) "weekly" else paste(step, "days")
+}
+```
+
+## A.1–2 Website downloads
+
+```{r}
+#| label: web
+web_main <- read_trends_web("data/trends_web/web_main.csv")
+web_90d  <- read_trends_web("data/trends_web/web_90d.csv")
+web_drop <- read_trends_web("data/trends_web/web_drop.csv")
+web_own  <- read_trends_web("data/trends_web/web_own.csv")
+
+summary_web <- bind_rows(
+  tibble(file = "web_main.csv", from = min(web_main$date), to = max(web_main$date),
+         observations = n_distinct(web_main$date), interval = interval(web_main)),
+  tibble(file = "web_90d.csv", from = min(web_90d$date), to = max(web_90d$date),
+         observations = n_distinct(web_90d$date), interval = interval(web_90d)),
+  tibble(file = "web_drop.csv", from = min(web_drop$date), to = max(web_drop$date),
+         observations = n_distinct(web_drop$date), interval = interval(web_drop)),
+  tibble(file = "web_own.csv", from = min(web_own$date), to = max(web_own$date),
+         observations = n_distinct(web_own$date), interval = interval(web_own))
+)
+knitr::kable(summary_web)
+```
+
+The five-year file has **`r interval(web_main)`** observations, while the 90-day file has **`r interval(web_90d)`** observations. Google Trends selects its temporal resolution based on the requested window. The index value 100 denotes the highest relative interest within the query, not 100 searches; values reported as `<1` are approximated as 0.5 for plotting and arithmetic here.
+
+### Does removing "Election" change the other terms?
+
+```{r}
+#| label: drop
+drop_cmp <- web_main |>
+  inner_join(web_drop, by = c("date", "keyword"),
+             suffix = c("_3terms", "_2terms")) |>
+  mutate(diff = hits_2terms - hits_3terms)
+
+drop_summary <- drop_cmp |>
+  group_by(keyword) |>
+  summarise(n = n(), identical = all(diff == 0),
+            mean_difference = mean(diff), max_absolute_difference = max(abs(diff)),
+            .groups = "drop")
+knitr::kable(drop_summary, digits = 2)
+```
+
+Removing *Election* **`r if (nrow(drop_cmp) && all(drop_cmp$diff == 0)) "did not change" else if (nrow(drop_cmp)) "changed" else "could not be evaluated for"`** the overlapping observations**.** Different query combinations can have different normalization anchors, and independently downloaded data may differ because of sampling.
+
+```{r}
+#| label: fig-web
+#| fig-cap: "Google Trends website download: three terms, past five years, United States"
+ggplot(web_main, aes(date, hits, colour = keyword)) +
+  geom_line() +
+  labs(x = NULL, y = "Relative search interest (0–100)", colour = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+## A.3 Automated retrieval using `gtrendsR`
+
+The course's `gtrendsR` script attempts automated queries for Trump/Harris/election and for *tariff* across time periods and countries. During this run, Google Trends returned **HTTP 429 (Too Many Requests)**. This is a limitation of automated access, not evidence about search interest.
+
+To preserve reproducibility without repeatedly hitting the rate limit, the following code **reads only previously cached R results if available**. It makes no live API requests during rendering.
+
+```{r}
+#| label: r-cached
+cache_dir <- "data/trends"
+cache_names <- c(
+  "us_5y_trump_harris_election",
+  "tariff_all", "tariff_gb_all", "tariff_3geo_all", "tct_all",
+  "us_5y_trump_kamalaharris_election",
+  "repeat_run1", "repeat_run2"
+)
+cache_status <- tibble(
+  query = cache_names,
+  cached = file.exists(file.path(cache_dir, paste0(cache_names, ".rds")))
+)
+knitr::kable(cache_status)
+
+read_cached <- function(name) {
+  path <- file.path(cache_dir, paste0(name, ".rds"))
+  if (!file.exists(path)) return(NULL)
+  tryCatch(readRDS(path), error = function(e) NULL)
+}
+r_harris <- read_cached("us_5y_trump_harris_election")
+r_kh <- read_cached("us_5y_trump_kamalaharris_election")
+tct_raw <- read_cached("tct_all")
+```
+
+```{r}
+#| label: cached-results
+if (!is.null(r_harris) && !is.null(r_harris$interest_over_time)) {
+  knitr::kable(head(r_harris$interest_over_time))
+} else {
+  cat("The initial automated Trump/Harris/election data were not cached.")
+}
+if (!is.null(tct_raw)) {
+  cat("\n\nNames of cached multi-output object:\n")
+  print(names(tct_raw))
+} else {
+  cat("\n\nThe multi-output tariff/China military/Taiwan query was not cached.")
+}
+```
+
+The website's **Interest over time** CSV contains a time series only. When `gtrendsR` successfully returns a multi-output object, it may also include geographic and related-query data. Those outputs are not available from the four time-series CSVs alone.
+
+### Harris versus Kamala Harris
+
+The course script distinguishes the broad search term *Harris* from *Kamala Harris*. They are different operationalizations: *Harris* can refer to unrelated people, places, and organizations. A numerical comparison requires data for both terms; it is **not valid** to substitute the downloaded *Kamala Harris* series for the uncollected *Harris* series.
+
+```{r}
+#| label: harris
+if (!is.null(r_harris) && !is.null(r_kh) &&
+    !is.null(r_harris$interest_over_time) &&
+    !is.null(r_kh$interest_over_time)) {
+  harris <- bind_rows(
+    r_harris$interest_over_time |>
+      filter(keyword == "Harris") |>
+      transmute(date = as.Date(date), keyword, hits = hits_num(hits)),
+    r_kh$interest_over_time |>
+      filter(keyword == "Kamala Harris") |>
+      transmute(date = as.Date(date), keyword, hits = hits_num(hits))
+  )
+  print(ggplot(harris, aes(date, hits, colour = keyword)) +
+          geom_line() + theme_minimal())
+} else {
+  cat("Harris-versus-Kamala-Harris numerical comparison unavailable: required automated pull(s) were blocked or not cached.")
+}
+```
+
+## A.4 Website versus R: same-query comparison
+
+A valid numerical comparison requires **both** a website download and a successful `gtrendsR` pull for the **same terms, geography, time window, and search type**. Without the matching automated pull, correlation, mean absolute difference, and percentage of identical values **cannot be calculated**.
+
+```{r}
+#| label: compare
+if (!is.null(r_kh) && !is.null(r_kh$interest_over_time)) {
+  r_kh_df <- r_kh$interest_over_time |>
+    transmute(date = as.Date(date), keyword = str_to_lower(keyword),
+              hits = hits_num(hits))
+  both <- web_main |>
+    mutate(keyword = str_to_lower(keyword)) |>
+    inner_join(r_kh_df, by = c("date", "keyword"),
+               suffix = c("_web", "_r")) |>
+    mutate(diff = hits_r - hits_web)
+  if (nrow(both) > 0) {
+    print(knitr::kable(
+      both |>
+        group_by(keyword) |>
+        summarise(n = n(), percent_identical = 100 * mean(diff == 0),
+                  mean_absolute_difference = mean(abs(diff)),
+                  max_absolute_difference = max(abs(diff)), .groups = "drop"),
+      digits = 2
+    ))
+    print(
+      both |>
+        pivot_longer(c(hits_web, hits_r), names_to = "method", values_to = "hits") |>
+        ggplot(aes(date, hits, colour = method)) +
+        geom_line(alpha = .8) + facet_wrap(~keyword, ncol = 1) +
+        theme_minimal()
+    )
+  } else {
+    cat("No matching dates/terms were available for the numerical comparison.")
+  }
+} else {
+  cat("Numerical website-versus-R comparison unavailable because the matching gtrendsR request returned HTTP 429 and no cached result was available.")
+}
+```
+
+| Dimension | Website CSV | `gtrendsR` |
+|---|---|---|
+| Reproducibility | Query parameters must be documented separately; later downloads may differ. | Code specifies the query; cached raw responses are needed to preserve exact results. |
+| Provenance | The export alone does not preserve every query setting or download time. | Code records the query parameters; pull time should be logged. |
+| Scale | Manual exports are time-consuming; comparison is limited to five terms. | Repeated queries can be scripted but remain subject to limits and sampling. |
+| Fragility | Interface and export formats can change. | The unofficial automated endpoint can fail, including with HTTP 429. |
+
+### Repeatability test
+
+The original script attempted the same `gtrendsR` query twice, several minutes apart, to evaluate sampling variation. We report results only if **both** cached pulls exist.
+
+```{r}
+#| label: twice
+run1 <- read_cached("repeat_run1")
+run2 <- read_cached("repeat_run2")
+if (!is.null(run1) && !is.null(run2) &&
+    !is.null(run1$interest_over_time) &&
+    !is.null(run2$interest_over_time)) {
+  rep_cmp <- inner_join(run1$interest_over_time, run2$interest_over_time,
+                        by = c("date", "keyword"), suffix = c("_1", "_2")) |>
+    mutate(diff = hits_num(hits_2) - hits_num(hits_1))
+  if (nrow(rep_cmp) > 0) {
+    print(tibble(points = nrow(rep_cmp),
+                 identical = sum(rep_cmp$diff == 0),
+                 max_absolute_difference = max(abs(rep_cmp$diff))))
+  } else {
+    cat("The two cached repeat queries had no matching observations.")
+  }
+} else {
+  cat("Repeatability test not completed: one or both automated queries were unavailable.")
+}
+```
+
+## My own term: Immigration
+
+```{r}
+#| label: own
+#| fig-cap: "Immigration: Google Trends search interest in the United States, past five years"
+ggplot(web_own, aes(date, hits)) +
+  geom_line(colour = "steelblue") +
+  labs(x = NULL, y = "Relative search interest (0–100)") +
+  theme_minimal()
+
+peak <- web_own |>
+  filter(hits == max(hits, na.rm = TRUE)) |>
+  arrange(date) |>
+  slice(1)
+knitr::kable(peak)
+```
+
+I chose *Immigration* as a policy-relevant search term. The highest observed index value in this download occurs in the week beginning **`r format(peak$date, "%B %d, %Y")`**. This is a relative search-interest peak, not a count of searches. The data alone cannot establish which event caused it.
+
+## Limitations and disclosure
+
+This report uses the four manually downloaded Google Trends CSVs and any valid, locally cached `gtrendsR` results. Live automated queries were **not rerun during rendering** after HTTP 429 failures. Unavailable comparisons are labeled as such rather than replaced with invented statistics.
+
+AI assistance was used to help draft and debug R/Quarto code and prose. The data sources, queries, and outputs should be independently checked before submission.

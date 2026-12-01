@@ -6,8 +6,9 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="dcterms.date" content="2026-11-30">
 
-<title>epps6302assignment2 – Poulami Sarker</title>
+<title>EPPS 6302 · Assignment 2: Google Trends, two ways – Poulami Sarker</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -165,7 +166,7 @@ ul.task-list li input[type="checkbox"] {
     </a>
     <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-menu-reflections">    
         <li>
-    <a class="dropdown-item" href="./weekly_reflections_epps6323.html">
+    <a class="dropdown-item" href="./weekly_reflections_epps6323.qmd">
  <span class="dropdown-text">Weekly Reflections</span></a>
   </li>  
     </ul>
@@ -181,15 +182,39 @@ ul.task-list li input[type="checkbox"] {
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
 <!-- sidebar -->
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
-        
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#assignment-2-google-trends-two-approaches" id="toc-assignment-2-google-trends-two-approaches" class="nav-link active" data-scroll-target="#assignment-2-google-trends-two-approaches">Assignment 2: Google Trends — Two Approaches</a>
+  <ul class="collapse">
+  <li><a href="#introduction" id="toc-introduction" class="nav-link" data-scroll-target="#introduction">Introduction</a></li>
+  <li><a href="#query-parameters-datasheet" id="toc-query-parameters-datasheet" class="nav-link" data-scroll-target="#query-parameters-datasheet">Query parameters (datasheet)</a></li>
+  <li><a href="#a.12-website-downloads" id="toc-a.12-website-downloads" class="nav-link" data-scroll-target="#a.12-website-downloads">A.1–2 Website downloads</a>
+  <ul class="collapse">
+  <li><a href="#does-removing-election-change-the-other-terms" id="toc-does-removing-election-change-the-other-terms" class="nav-link" data-scroll-target="#does-removing-election-change-the-other-terms">Does removing “Election” change the other terms?</a></li>
+  </ul></li>
+  <li><a href="#a.3-automated-retrieval-using-gtrendsr" id="toc-a.3-automated-retrieval-using-gtrendsr" class="nav-link" data-scroll-target="#a.3-automated-retrieval-using-gtrendsr">A.3 Automated retrieval using <code>gtrendsR</code></a>
+  <ul class="collapse">
+  <li><a href="#harris-versus-kamala-harris" id="toc-harris-versus-kamala-harris" class="nav-link" data-scroll-target="#harris-versus-kamala-harris">Harris versus Kamala Harris</a></li>
+  </ul></li>
+  <li><a href="#a.4-website-versus-r-same-query-comparison" id="toc-a.4-website-versus-r-same-query-comparison" class="nav-link" data-scroll-target="#a.4-website-versus-r-same-query-comparison">A.4 Website versus R: same-query comparison</a>
+  <ul class="collapse">
+  <li><a href="#repeatability-test" id="toc-repeatability-test" class="nav-link" data-scroll-target="#repeatability-test">Repeatability test</a></li>
+  </ul></li>
+  <li><a href="#my-own-term-immigration" id="toc-my-own-term-immigration" class="nav-link" data-scroll-target="#my-own-term-immigration">My own term: Immigration</a></li>
+  <li><a href="#limitations-and-disclosure" id="toc-limitations-and-disclosure" class="nav-link" data-scroll-target="#limitations-and-disclosure">Limitations and disclosure</a></li>
+  </ul></li>
+  </ul>
+</nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">epps6302assignment2</h1>
+<h1 class="title">EPPS 6302 · Assignment 2: Google Trends, two ways</h1>
 </div>
 
 
@@ -197,6 +222,12 @@ ul.task-list li input[type="checkbox"] {
 <div class="quarto-title-meta">
 
     
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">November 30, 2026</p>
+    </div>
+  </div>
   
     
   </div>
@@ -206,8 +237,403 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
+<section id="assignment-2-google-trends-two-approaches" class="level1">
+<h1>Assignment 2: Google Trends — Two Approaches</h1>
+<p><strong>EPPS 6302: Methods of Data Collection and Production</strong></p>
+<section id="introduction" class="level2">
+<h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
+<p>This assignment examines Google search interest using two data collection approaches: manual downloads from the Google Trends website and automated retrieval through the <code>gtrendsR</code> package in R.</p>
+<p>I compare search interest across keywords, time periods, and query specifications. I also discuss the reproducibility and limitations of each approach, including restrictions encountered during automated data collection.</p>
+</section>
+<section id="query-parameters-datasheet" class="level2">
+<h2 class="anchored" data-anchor-id="query-parameters-datasheet">Query parameters (datasheet)</h2>
+<p>The website CSVs were downloaded on November 30, 2026 (Central Time). The exact download times were not recorded. All four used United States, all categories, and web search.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Search terms</th>
+<th>Time window</th>
+<th>Collection date</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>web_main.csv</code></td>
+<td>Trump, Kamala Harris, Election</td>
+<td>Past 5 years</td>
+<td>November 30, 2026</td>
+</tr>
+<tr class="even">
+<td><code>web_90d.csv</code></td>
+<td>Trump, Kamala Harris, Election</td>
+<td>Past 90 days</td>
+<td>November 30, 2026</td>
+</tr>
+<tr class="odd">
+<td><code>web_drop.csv</code></td>
+<td>Trump, Kamala Harris</td>
+<td>Past 5 years</td>
+<td>November 30, 2026</td>
+</tr>
+<tr class="even">
+<td><code>web_own.csv</code></td>
+<td>Immigration</td>
+<td>Past 5 years</td>
+<td>November 30, 2026</td>
+</tr>
+</tbody>
+</table>
+<p>Google Trends provides <strong>normalized search-interest indices</strong>, not numbers of searches. Values within each query are scaled to a maximum of 100. Independent queries cannot be compared directly without careful normalization.</p>
+</section>
+<section id="a.12-website-downloads" class="level2">
+<h2 class="anchored" data-anchor-id="a.12-website-downloads">A.1–2 Website downloads</h2>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">file</th>
+<th style="text-align: left;">from</th>
+<th style="text-align: left;">to</th>
+<th style="text-align: right;">observations</th>
+<th style="text-align: left;">interval</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">web_main.csv</td>
+<td style="text-align: left;">2021-11-28</td>
+<td style="text-align: left;">2026-11-29</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: left;">weekly</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">web_90d.csv</td>
+<td style="text-align: left;">2026-09-01</td>
+<td style="text-align: left;">2026-12-01</td>
+<td style="text-align: right;">92</td>
+<td style="text-align: left;">daily</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">web_drop.csv</td>
+<td style="text-align: left;">2021-11-28</td>
+<td style="text-align: left;">2026-11-29</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: left;">weekly</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">web_own.csv</td>
+<td style="text-align: left;">2021-11-28</td>
+<td style="text-align: left;">2026-11-29</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: left;">weekly</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>The five-year file has <strong>weekly</strong> observations, while the 90-day file has <strong>daily</strong> observations. Google Trends selects its temporal resolution based on the requested window. The index value 100 denotes the highest relative interest within the query, not 100 searches; values reported as <code>&lt;1</code> are approximated as 0.5 for plotting and arithmetic here.</p>
+<section id="does-removing-election-change-the-other-terms" class="level3">
+<h3 class="anchored" data-anchor-id="does-removing-election-change-the-other-terms">Does removing “Election” change the other terms?</h3>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 5%">
+<col style="width: 14%">
+<col style="width: 23%">
+<col style="width: 35%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">keyword</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: left;">identical</th>
+<th style="text-align: right;">mean_difference</th>
+<th style="text-align: right;">max_absolute_difference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Kamala Harris</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: left;">FALSE</td>
+<td style="text-align: right;">0.40</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Trump</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: left;">FALSE</td>
+<td style="text-align: right;">8.67</td>
+<td style="text-align: right;">74</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Removing <em>Election</em> <strong>changed</strong> the overlapping observations<strong>.</strong> Different query combinations can have different normalization anchors, and independently downloaded data may differ because of sampling.</p>
+<div class="cell">
+<div class="cell-output-display">
+<div id="fig-web" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-web-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="epps6302assignment2_files/figure-html/fig-web-1.png" class="img-fluid figure-img" width="672">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-web-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Google Trends website download: three terms, past five years, United States
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="a.3-automated-retrieval-using-gtrendsr" class="level2">
+<h2 class="anchored" data-anchor-id="a.3-automated-retrieval-using-gtrendsr">A.3 Automated retrieval using <code>gtrendsR</code></h2>
+<p>The course’s <code>gtrendsR</code> script attempts automated queries for Trump/Harris/election and for <em>tariff</em> across time periods and countries. During this run, Google Trends returned <strong>HTTP 429 (Too Many Requests)</strong>. This is a limitation of automated access, not evidence about search interest.</p>
+<p>To preserve reproducibility without repeatedly hitting the rate limit, the following code <strong>reads only previously cached R results if available</strong>. It makes no live API requests during rendering.</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">query</th>
+<th style="text-align: left;">cached</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">us_5y_trump_harris_election</td>
+<td style="text-align: left;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">tariff_all</td>
+<td style="text-align: left;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">tariff_gb_all</td>
+<td style="text-align: left;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">tariff_3geo_all</td>
+<td style="text-align: left;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">tct_all</td>
+<td style="text-align: left;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">us_5y_trump_kamalaharris_election</td>
+<td style="text-align: left;">FALSE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">repeat_run1</td>
+<td style="text-align: left;">FALSE</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">repeat_run2</td>
+<td style="text-align: left;">FALSE</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">date</th>
+<th style="text-align: left;">hits</th>
+<th style="text-align: left;">keyword</th>
+<th style="text-align: left;">geo</th>
+<th style="text-align: left;">time</th>
+<th style="text-align: left;">gprop</th>
+<th style="text-align: right;">category</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">2021-11-28</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Trump</td>
+<td style="text-align: left;">US</td>
+<td style="text-align: left;">today+5-y</td>
+<td style="text-align: left;">web</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2021-12-05</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Trump</td>
+<td style="text-align: left;">US</td>
+<td style="text-align: left;">today+5-y</td>
+<td style="text-align: left;">web</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">2021-12-12</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Trump</td>
+<td style="text-align: left;">US</td>
+<td style="text-align: left;">today+5-y</td>
+<td style="text-align: left;">web</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2021-12-19</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Trump</td>
+<td style="text-align: left;">US</td>
+<td style="text-align: left;">today+5-y</td>
+<td style="text-align: left;">web</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">2021-12-26</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Trump</td>
+<td style="text-align: left;">US</td>
+<td style="text-align: left;">today+5-y</td>
+<td style="text-align: left;">web</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2022-01-02</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Trump</td>
+<td style="text-align: left;">US</td>
+<td style="text-align: left;">today+5-y</td>
+<td style="text-align: left;">web</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+
+Names of cached multi-output object:
+[1] "interest_over_time"  "interest_by_country" "interest_by_region" 
+[4] "interest_by_dma"     "interest_by_city"    "related_topics"     
+[7] "related_queries"    </code></pre>
+</div>
+</div>
+<p>The website’s <strong>Interest over time</strong> CSV contains a time series only. When <code>gtrendsR</code> successfully returns a multi-output object, it may also include geographic and related-query data. Those outputs are not available from the four time-series CSVs alone.</p>
+<section id="harris-versus-kamala-harris" class="level3">
+<h3 class="anchored" data-anchor-id="harris-versus-kamala-harris">Harris versus Kamala Harris</h3>
+<p>The course script distinguishes the broad search term <em>Harris</em> from <em>Kamala Harris</em>. They are different operationalizations: <em>Harris</em> can refer to unrelated people, places, and organizations. A numerical comparison requires data for both terms; it is <strong>not valid</strong> to substitute the downloaded <em>Kamala Harris</em> series for the uncollected <em>Harris</em> series.</p>
+<div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code>Harris-versus-Kamala-Harris numerical comparison unavailable: required automated pull(s) were blocked or not cached.</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="a.4-website-versus-r-same-query-comparison" class="level2">
+<h2 class="anchored" data-anchor-id="a.4-website-versus-r-same-query-comparison">A.4 Website versus R: same-query comparison</h2>
+<p>A valid numerical comparison requires <strong>both</strong> a website download and a successful <code>gtrendsR</code> pull for the <strong>same terms, geography, time window, and search type</strong>. Without the matching automated pull, correlation, mean absolute difference, and percentage of identical values <strong>cannot be calculated</strong>.</p>
+<div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code>Numerical website-versus-R comparison unavailable because the matching gtrendsR request returned HTTP 429 and no cached result was available.</code></pre>
+</div>
+</div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Dimension</th>
+<th>Website CSV</th>
+<th><code>gtrendsR</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Reproducibility</td>
+<td>Query parameters must be documented separately; later downloads may differ.</td>
+<td>Code specifies the query; cached raw responses are needed to preserve exact results.</td>
+</tr>
+<tr class="even">
+<td>Provenance</td>
+<td>The export alone does not preserve every query setting or download time.</td>
+<td>Code records the query parameters; pull time should be logged.</td>
+</tr>
+<tr class="odd">
+<td>Scale</td>
+<td>Manual exports are time-consuming; comparison is limited to five terms.</td>
+<td>Repeated queries can be scripted but remain subject to limits and sampling.</td>
+</tr>
+<tr class="even">
+<td>Fragility</td>
+<td>Interface and export formats can change.</td>
+<td>The unofficial automated endpoint can fail, including with HTTP 429.</td>
+</tr>
+</tbody>
+</table>
+<section id="repeatability-test" class="level3">
+<h3 class="anchored" data-anchor-id="repeatability-test">Repeatability test</h3>
+<p>The original script attempted the same <code>gtrendsR</code> query twice, several minutes apart, to evaluate sampling variation. We report results only if <strong>both</strong> cached pulls exist.</p>
+<div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code>Repeatability test not completed: one or both automated queries were unavailable.</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="my-own-term-immigration" class="level2">
+<h2 class="anchored" data-anchor-id="my-own-term-immigration">My own term: Immigration</h2>
+<div class="cell">
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="epps6302assignment2_files/figure-html/own-1.png" class="img-fluid figure-img" width="672"></p>
+<figcaption>Immigration: Google Trends search interest in the United States, past five years</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">date</th>
+<th style="text-align: left;">keyword</th>
+<th style="text-align: right;">hits</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">2025-01-26</td>
+<td style="text-align: left;">Immigration</td>
+<td style="text-align: right;">100</td>
+</tr>
+</tbody>
+</table>
+<p>Immigration: Google Trends search interest in the United States, past five years</p>
+</div>
+</div>
+<p>I chose <em>Immigration</em> as a policy-relevant search term. The highest observed index value in this download occurs in the week beginning <strong>January 26, 2025</strong>. This is a relative search-interest peak, not a count of searches. The data alone cannot establish which event caused it.</p>
+</section>
+<section id="limitations-and-disclosure" class="level2">
+<h2 class="anchored" data-anchor-id="limitations-and-disclosure">Limitations and disclosure</h2>
+<p>This report uses the four manually downloaded Google Trends CSVs and any valid, locally cached <code>gtrendsR</code> results. Live automated queries were <strong>not rerun during rendering</strong> after HTTP 429 failures. Unavailable comparisons are labeled as such rather than replaced with invented statistics.</p>
+<p>AI assistance was used to help draft and debug R/Quarto code and prose. The data sources, queries, and outputs should be independently checked before submission.</p>
 
 
+</section>
+</section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">

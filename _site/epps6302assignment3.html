@@ -6,8 +6,9 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="dcterms.date" content="2026-11-30">
 
-<title>epps6302assignment3 – Poulami Sarker</title>
+<title>EPPS 6302 · Assignment 3: ACS via tidycensus – Poulami Sarker</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -165,7 +166,7 @@ ul.task-list li input[type="checkbox"] {
     </a>
     <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-menu-reflections">    
         <li>
-    <a class="dropdown-item" href="./weekly_reflections_epps6323.html">
+    <a class="dropdown-item" href="./weekly_reflections_epps6323.qmd">
  <span class="dropdown-text">Weekly Reflections</span></a>
   </li>  
     </ul>
@@ -178,25 +179,49 @@ ul.task-list li input[type="checkbox"] {
     </nav>
 </header>
 <!-- content -->
-<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-full page-navbar">
 <!-- sidebar -->
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
-        
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#assignment-3-american-community-survey-data" id="toc-assignment-3-american-community-survey-data" class="nav-link active" data-scroll-target="#assignment-3-american-community-survey-data">Assignment 3: American Community Survey Data</a>
+  <ul class="collapse">
+  <li><a href="#introduction" id="toc-introduction" class="nav-link" data-scroll-target="#introduction">Introduction</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">Setup</a></li>
+  <li><a href="#choosing-variables" id="toc-choosing-variables" class="nav-link" data-scroll-target="#choosing-variables">Choosing variables</a></li>
+  <li><a href="#download-with-geometry" id="toc-download-with-geometry" class="nav-link" data-scroll-target="#download-with-geometry">Download with geometry</a></li>
+  <li><a href="#map-median-household-income" id="toc-map-median-household-income" class="nav-link" data-scroll-target="#map-median-household-income">Map: median household income</a></li>
+  <li><a href="#table-highest-and-lowest-poverty-rates-with-margins-of-error" id="toc-table-highest-and-lowest-poverty-rates-with-margins-of-error" class="nav-link" data-scroll-target="#table-highest-and-lowest-poverty-rates-with-margins-of-error">Table: highest and lowest poverty rates, with margins of error</a></li>
+  <li><a href="#uncertainty-check" id="toc-uncertainty-check" class="nav-link" data-scroll-target="#uncertainty-check">Uncertainty check</a></li>
+  <li><a href="#save-the-tidy-data" id="toc-save-the-tidy-data" class="nav-link" data-scroll-target="#save-the-tidy-data">Save the tidy data</a></li>
+  <li><a href="#methods-note" id="toc-methods-note" class="nav-link" data-scroll-target="#methods-note">Methods note</a></li>
+  </ul></li>
+  </ul>
+</nav>
     </div>
 <!-- main -->
-<main class="content" id="quarto-document-content">
+<main class="content column-page-left" id="quarto-document-content">
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">epps6302assignment3</h1>
+<h1 class="title">EPPS 6302 · Assignment 3: ACS via tidycensus</h1>
+<p class="subtitle lead">Median household income and poverty in Texas counties, ACS 2024 5-year</p>
 </div>
 
 
 
-<div class="quarto-title-meta">
+<div class="quarto-title-meta column-page-left">
 
     
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">November 30, 2026</p>
+    </div>
+  </div>
   
     
   </div>
@@ -206,8 +231,364 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
+<section id="assignment-3-american-community-survey-data" class="level1">
+<h1>Assignment 3: American Community Survey Data</h1>
+<p><strong>EPPS 6302: Methods of Data Collection and Production</strong></p>
+<section id="introduction" class="level2">
+<h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
+<p>This assignment uses the American Community Survey (ACS) five-year estimates to examine geographic differences in household income and poverty. Using the tidycensus package in R, I retrieve census variables, create a geographic visualization, compare areas with high and low poverty rates, and examine margins of error to understand uncertainty in survey estimates.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Before rendering
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The Census API key was installed once from the Console with <code>census_api_key("…", install = TRUE)</code> and lives in <code>~/.Renviron</code>. It never appears in this file, and <code>.Renviron</code> is listed in <code>.gitignore</code>.</p>
+</div>
+</div>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+</section>
+<section id="choosing-variables" class="level2">
+<h2 class="anchored" data-anchor-id="choosing-variables">Choosing variables</h2>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 5%">
+<col style="width: 49%">
+<col style="width: 44%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">name</th>
+<th style="text-align: left;">label</th>
+<th style="text-align: left;">concept</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">B17001_001</td>
+<td style="text-align: left;">Estimate!!Total:</td>
+<td style="text-align: left;">Poverty Status in the Past 12 Months by Sex by Age</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">B17001_002</td>
+<td style="text-align: left;">Estimate!!Total:!!Income in the past 12 months below poverty level:</td>
+<td style="text-align: left;">Poverty Status in the Past 12 Months by Sex by Age</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">B19013_001</td>
+<td style="text-align: left;">Estimate!!Median household income in the past 12 months (in 2024 inflation-adjusted dollars)</td>
+<td style="text-align: left;">Median Household Income in the Past 12 Months (in 2024 Inflation-Adjusted Dollars)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>I use <strong>B19013_001</strong> (median household income) for the map, and the <strong>poverty rate</strong> B17001_002 / B17001_001 (people below poverty ÷ people for whom poverty status is determined) for the table. Using the denominator turns a count — which mostly tracks population — into a rate.</p>
+</section>
+<section id="download-with-geometry" class="level2">
+<h2 class="anchored" data-anchor-id="download-with-geometry">Download with geometry</h2>
+<div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 254</code></pre>
+</div>
+</div>
+</section>
+<section id="map-median-household-income" class="level2">
+<h2 class="anchored" data-anchor-id="map-median-household-income">Map: median household income</h2>
+<div class="cell">
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="epps6302assignment3_files/figure-html/map-1.png" class="img-fluid figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>How reliable is that map? Share of counties by the coefficient of variation of their income estimate:</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">reliability</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: left;">share</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">high (CV &lt; 12%)</td>
+<td style="text-align: right;">210</td>
+<td style="text-align: left;">82.7%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">medium (12–40%)</td>
+<td style="text-align: right;">43</td>
+<td style="text-align: left;">16.9%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">low (CV &gt; 40%)</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">0.4%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section id="table-highest-and-lowest-poverty-rates-with-margins-of-error" class="level2">
+<h2 class="anchored" data-anchor-id="table-highest-and-lowest-poverty-rates-with-margins-of-error">Table: highest and lowest poverty rates, with margins of error</h2>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Ten Texas counties with the highest poverty rate</caption>
+<colgroup>
+<col style="width: 20%">
+<col style="width: 16%">
+<col style="width: 7%">
+<col style="width: 15%">
+<col style="width: 27%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">County</th>
+<th style="text-align: left;">Poverty rate</th>
+<th style="text-align: left;">± MOE</th>
+<th style="text-align: left;">90% CI</th>
+<th style="text-align: left;">People below poverty</th>
+<th style="text-align: left;">Universe</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Dimmit County</td>
+<td style="text-align: left;">41.1%</td>
+<td style="text-align: left;">8.9%</td>
+<td style="text-align: left;">32.2%–50.0%</td>
+<td style="text-align: left;">3,390 ± 732</td>
+<td style="text-align: left;">8,247</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Zapata County</td>
+<td style="text-align: left;">38.4%</td>
+<td style="text-align: left;">6.0%</td>
+<td style="text-align: left;">32.4%–44.4%</td>
+<td style="text-align: left;">5,190 ± 818</td>
+<td style="text-align: left;">13,518</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Zavala County</td>
+<td style="text-align: left;">33.9%</td>
+<td style="text-align: left;">9.5%</td>
+<td style="text-align: left;">24.4%–43.5%</td>
+<td style="text-align: left;">3,174 ± 892</td>
+<td style="text-align: left;">9,357</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Starr County</td>
+<td style="text-align: left;">33.5%</td>
+<td style="text-align: left;">3.2%</td>
+<td style="text-align: left;">30.3%–36.7%</td>
+<td style="text-align: left;">21,981 ± 2,118</td>
+<td style="text-align: left;">65,584</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Duval County</td>
+<td style="text-align: left;">33.3%</td>
+<td style="text-align: left;">8.4%</td>
+<td style="text-align: left;">24.9%–41.7%</td>
+<td style="text-align: left;">3,013 ± 761</td>
+<td style="text-align: left;">9,056</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Presidio County</td>
+<td style="text-align: left;">32.0%</td>
+<td style="text-align: left;">12.8%</td>
+<td style="text-align: left;">19.2%–44.8%</td>
+<td style="text-align: left;">1,896 ± 757</td>
+<td style="text-align: left;">5,925</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Edwards County</td>
+<td style="text-align: left;">31.9%</td>
+<td style="text-align: left;">23.2%</td>
+<td style="text-align: left;">8.6%–55.1%</td>
+<td style="text-align: left;">398 ± 304</td>
+<td style="text-align: left;">1,249</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Jim Hogg County</td>
+<td style="text-align: left;">31.4%</td>
+<td style="text-align: left;">11.1%</td>
+<td style="text-align: left;">20.3%–42.6%</td>
+<td style="text-align: left;">1,451 ± 515</td>
+<td style="text-align: left;">4,617</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Swisher County</td>
+<td style="text-align: left;">30.1%</td>
+<td style="text-align: left;">6.9%</td>
+<td style="text-align: left;">23.2%–37.0%</td>
+<td style="text-align: left;">1,901 ± 436</td>
+<td style="text-align: left;">6,316</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Kleberg County</td>
+<td style="text-align: left;">28.1%</td>
+<td style="text-align: left;">4.3%</td>
+<td style="text-align: left;">23.8%–32.4%</td>
+<td style="text-align: left;">8,077 ± 1,250</td>
+<td style="text-align: left;">28,749</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Ten Texas counties with the lowest poverty rate</caption>
+<colgroup>
+<col style="width: 21%">
+<col style="width: 16%">
+<col style="width: 7%">
+<col style="width: 14%">
+<col style="width: 26%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">County</th>
+<th style="text-align: left;">Poverty rate</th>
+<th style="text-align: left;">± MOE</th>
+<th style="text-align: left;">90% CI</th>
+<th style="text-align: left;">People below poverty</th>
+<th style="text-align: left;">Universe</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Rockwall County</td>
+<td style="text-align: left;">4.0%</td>
+<td style="text-align: left;">0.7%</td>
+<td style="text-align: left;">3.4%–4.7%</td>
+<td style="text-align: left;">4,949 ± 843</td>
+<td style="text-align: left;">122,551</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Sterling County</td>
+<td style="text-align: left;">4.3%</td>
+<td style="text-align: left;">2.9%</td>
+<td style="text-align: left;">1.4%–7.2%</td>
+<td style="text-align: left;">62 ± 42</td>
+<td style="text-align: left;">1,434</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Sutton County</td>
+<td style="text-align: left;">4.5%</td>
+<td style="text-align: left;">2.9%</td>
+<td style="text-align: left;">1.7%–7.4%</td>
+<td style="text-align: left;">147 ± 93</td>
+<td style="text-align: left;">3,260</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Kendall County</td>
+<td style="text-align: left;">5.0%</td>
+<td style="text-align: left;">1.4%</td>
+<td style="text-align: left;">3.6%–6.5%</td>
+<td style="text-align: left;">2,405 ± 685</td>
+<td style="text-align: left;">47,818</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Armstrong County</td>
+<td style="text-align: left;">5.2%</td>
+<td style="text-align: left;">2.8%</td>
+<td style="text-align: left;">2.4%–8.0%</td>
+<td style="text-align: left;">92 ± 50</td>
+<td style="text-align: left;">1,771</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Foard County</td>
+<td style="text-align: left;">5.6%</td>
+<td style="text-align: left;">4.4%</td>
+<td style="text-align: left;">1.2%–10.0%</td>
+<td style="text-align: left;">52 ± 42</td>
+<td style="text-align: left;">933</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Roberts County</td>
+<td style="text-align: left;">5.6%</td>
+<td style="text-align: left;">3.9%</td>
+<td style="text-align: left;">1.8%–9.5%</td>
+<td style="text-align: left;">47 ± 33</td>
+<td style="text-align: left;">832</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Loving County</td>
+<td style="text-align: left;">6.1%</td>
+<td style="text-align: left;">2.5%</td>
+<td style="text-align: left;">3.5%–8.6%</td>
+<td style="text-align: left;">2 ± 2</td>
+<td style="text-align: left;">33</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Hemphill County</td>
+<td style="text-align: left;">6.2%</td>
+<td style="text-align: left;">3.2%</td>
+<td style="text-align: left;">3.0%–9.4%</td>
+<td style="text-align: left;">197 ± 103</td>
+<td style="text-align: left;">3,182</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Collin County</td>
+<td style="text-align: left;">6.2%</td>
+<td style="text-align: left;">0.4%</td>
+<td style="text-align: left;">5.9%–6.6%</td>
+<td style="text-align: left;">71,971 ± 4,097</td>
+<td style="text-align: left;">1,154,388</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section id="uncertainty-check" class="level2">
+<h2 class="anchored" data-anchor-id="uncertainty-check">Uncertainty check</h2>
+<p>Two estimates whose 90% confidence intervals overlap cannot be confidently ranked against each other. Here I count every overlapping pair inside each table, and name the adjacent pair at the top.</p>
+<div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code>   top10_pairs_overlapping                         of 
+                        45                         45 
+bottom10_pairs_overlapping                         of 
+                        44                         45 </code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 1 × 5
+      a     b A             B              overlap
+  &lt;int&gt; &lt;int&gt; &lt;chr&gt;         &lt;chr&gt;          &lt;lgl&gt;  
+1     1    10 Dimmit County Kleberg County TRUE   </code></pre>
+</div>
+</div>
+<p><strong>Example.</strong> Dimmit County County (41.1%, 90% CI 32.2%–50.0%) and Zapata County County (38.4%, 90% CI 32.4%–44.4%) have overlapping intervals. The ACS cannot tell us which of the two really has the higher poverty rate, so their order in the table — and the “rank” of most counties in it — is not a finding. Of the 45 pairs in the top-ten table, 45 overlap. The table is better read as “a group of counties with high poverty” than as a ranking.</p>
+</section>
+<section id="save-the-tidy-data" class="level2">
+<h2 class="anchored" data-anchor-id="save-the-tidy-data">Save the tidy data</h2>
+</section>
+<section id="methods-note" class="level2">
+<h2 class="anchored" data-anchor-id="methods-note">Methods note</h2>
+<p>I used <strong>Texas counties</strong> (n = 254) because counties cover the whole state at a readable scale; tracts would need a single metro area. The map shows <strong>median household income</strong> (B19013_001). The table uses a <strong>poverty rate</strong> built from B17001_002 over its universe B17001_001, because a count of poor people mostly measures population. The rate’s margin of error was propagated with <code>moe_prop()</code>, and all MOEs are at the Census Bureau’s 90% level.</p>
+<p>The MOEs change the interpretation substantially. Texas has many small rural counties, where the ACS sample is a few hundred households over five years. Their poverty MOEs run to several percentage points, so the extremes of both tables are partly a product of sampling noise: small counties are over-represented at the top <em>and</em> bottom of any ranking. Most adjacent counties in the tables have overlapping intervals, so the order within each table should not be reported as a ranking. On the map, 17% of counties have an income coefficient of variation above 12%, so color differences between neighboring rural counties should be read cautiously. Finally, 5-year estimates average 2020–2024; they describe a period, not 2024.</p>
 
 
+</section>
+</section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
