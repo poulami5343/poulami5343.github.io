@@ -1,0 +1,12 @@
+{
+  "source": "GovInfo API, collection CPD",
+  "query": "collection:(CPD) AND \"Xi Jinping\" AND publishdate:range(2021-01-20,)",
+  "collected_at": "2026-12-02 06:17:35 UTC",
+  "n_found": 405,
+  "n_text": 405,
+  "n_missing_text": 0,
+  "by_administration": {
+    "Biden": 185,
+    "Trump": 220
+  }
+}

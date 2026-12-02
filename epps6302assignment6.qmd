@@ -1,0 +1,364 @@
+---
+title: "EPPS 6302 · Assignment 6: Text analytics with quanteda"
+date: last-modified
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+library(quanteda)
+library(quanteda.textstats)
+library(quanteda.textplots)
+library(quanteda.textmodels)
+library(tidyverse)
+library(httr2)
+library(rvest)
+set.seed(6302)
+knitr::opts_chunk$set(comment = NA)
+```
+
+## Part 1 · The public: Biden–Xi summit tweets (November 2021)
+
+```{r}
+#| label: tweets
+summit <- read_csv("https://raw.githubusercontent.com/datageneration/datamethods/master/textanalytics/summit_11162021.csv")
+cat("Archived summit tweets:", format(nrow(summit), big.mark = ","), "\n")
+
+tweet_dfm <- tokens(summit$text, remove_punct = TRUE, remove_url = TRUE) |>
+  tokens_tolower() |> dfm()
+
+# Frequent words (stopwords and retweet marker removed)
+frequent <- tweet_dfm |> dfm_remove(c(stopwords("en"), "rt", "amp")) |>
+  dfm_select(pattern = c("#*", "@*"), selection = "remove") |> topfeatures(15)
+knitr::kable(tibble(term = names(frequent), frequency = as.integer(frequent)),
+             col.names = c("Term", "Frequency"))
+```
+
+```{r}
+#| label: fig-hashtags
+#| fig-cap: "Hashtag co-occurrence network, summit tweets"
+tag_dfm <- dfm_select(tweet_dfm, pattern = "#*")
+toptag  <- names(topfeatures(tag_dfm, 50))
+fcm(tag_dfm) |> fcm_select(pattern = toptag) |>
+  textplot_network(min_freq = 50, edge_alpha = 0.8, edge_size = 1)
+```
+
+```{r}
+#| label: fig-mentions
+#| fig-cap: "Mention co-occurrence network, summit tweets"
+user_dfm <- dfm_select(tweet_dfm, pattern = "@*")
+topuser  <- names(topfeatures(user_dfm, 50))
+fcm(user_dfm) |> fcm_select(pattern = topuser) |>
+  textplot_network(min_freq = 20, edge_color = "firebrick", edge_alpha = 0.8, edge_size = 1)
+```
+
+```{r}
+#| label: lsa
+lsa_dfm <- tweet_dfm |>
+  dfm_remove(c(stopwords("en"), "rt", "amp")) |>
+  dfm_select(pattern = c("#*", "@*"), selection = "remove") |>
+  dfm_trim(min_termfreq = 5)
+sum_lsa <- textmodel_lsa(lsa_dfm, nd = 4)
+lsa_terms <- map_dfr(1:2, \(k) {
+  loadings <- sum_lsa$features[, k]
+  tibble(dimension = paste("Dimension", k),
+         term = names(sort(abs(loadings), decreasing = TRUE))[1:10],
+         loading = round(loadings[match(term, names(loadings))], 3))
+})
+knitr::kable(lsa_terms, caption = "Highest absolute LSA loadings (signs retained)")
+```
+
+The frequent terms and co-occurrence networks describe the language circulated in the archived
+collection, not the views of a representative sample of Americans. The LSA table lists terms
+with the largest absolute loadings on the first two dimensions after removing stopwords,
+retweet markers, hashtags and mentions. A dimension is a statistical pattern of word
+co-occurrence; interpreting it as a substantive topic requires inspecting the terms and tweets.
+Retweets may also amplify repeated wording.
+
+## Part 2 · The government: Compilation of Presidential Documents mentioning Xi Jinping
+
+### Data note
+
+The collection writes `cpd_manifest.json` and `cpd_download_log.csv` to the project root. These two files are for publication; cached document HTML and the API key are not.
+
+- **Source:** GovInfo, *Compilation of Presidential Documents* (collection `CPD`), via the GovInfo API.
+- **Permission:** U.S. government works, public domain; accessed with my api.data.gov key under the
+  API terms. The key is stored in `.Renviron`, not here.
+- **Query:** `collection:(CPD) AND "Xi Jinping" AND publishdate:range(2021-01-20,)`, collected on the date shown below.
+- **Selection:** every document the search returns. The CPD is edited by the Office of the Federal
+  Register and contains what the White House releases (remarks, statements, readouts, interviews,
+  press conferences), not internal communication. My query selects documents that use the full
+  name. Documents that say only "President Xi" or "China's leader" are missing.
+- **Gaps:** publication lags the event by days to weeks; recent documents may not be in yet. Some
+  documents are digests or lists of nominations that mention Xi once.
+
+```{r}
+#| label: cpd-collect
+key <- Sys.getenv("GOVINFO_API_KEY"); stopifnot(nzchar(key))
+dir_cpd <- "data/cpd"; dir.create(dir_cpd, recursive = TRUE, showWarnings = FALSE)
+
+govinfo_search_all <- function(query, max_pages = 100) {
+  out <- list(); mark <- "*"; seen_marks <- character(); complete <- FALSE
+  for (i in seq_len(max_pages)) {
+    if (mark %in% seen_marks) stop("Repeated GovInfo pagination marker")
+    seen_marks <- c(seen_marks, mark)
+    res <- request("https://api.govinfo.gov/search") |>
+      req_url_query(api_key = key) |>
+      req_body_json(list(query = query, pageSize = 100, offsetMark = mark,
+                         sorts = list(list(field = "publishdate", sortOrder = "ASC")))) |>
+      req_retry(max_tries = 3) |> req_perform() |> resp_body_json()
+    if (length(res$results) == 0) { complete <- TRUE; break }
+    out[[i]] <- map(res$results, \(r) tibble(packageId = r$packageId, title = r$title,
+                                             dateIssued = r$dateIssued)) |> list_rbind()
+    mark <- res$offsetMark
+    if (is.null(mark) || !nzchar(mark)) { complete <- TRUE; break }
+    Sys.sleep(1)
+  }
+  if (!complete) stop("GovInfo search reached pagination limit before confirming completion")
+  list_rbind(out) |> distinct(packageId, .keep_all = TRUE)
+}
+
+cpd_query <- 'collection:(CPD) AND "Xi Jinping" AND publishdate:range(2021-01-20,)'
+cpd_list  <- govinfo_search_all(cpd_query)
+
+# Text rendition of each document (HTML <pre>), cached on disk
+get_cpd_text <- function(id) {
+  f <- file.path(dir_cpd, paste0(id, ".htm"))
+  status <- "cached"
+  if (!file.exists(f)) {
+    status <- tryCatch({
+      request(sprintf("https://api.govinfo.gov/packages/%s/htm", id)) |>
+        req_url_query(api_key = key) |> req_retry(max_tries = 3) |> req_perform(path = f)
+      Sys.sleep(0.5); "ok"
+    }, error = \(e) "error")
+  }
+  txt <- tryCatch(
+    if (file.exists(f)) read_html(f) |> html_text2() else NA_character_,
+    error = \(e) NA_character_
+  )
+  if (is.na(txt) || !nzchar(trimws(txt))) status <- "error_or_empty"
+  tibble(packageId = id, status = status, text = txt)
+}
+
+cpd_txt <- map(cpd_list$packageId, get_cpd_text, .progress = TRUE) |> list_rbind()
+cpd <- cpd_list |> left_join(cpd_txt, by = "packageId") |>
+  filter(!is.na(text), nzchar(trimws(text))) |>
+  mutate(date = as.Date(dateIssued),
+         administration = if_else(date < as.Date("2025-01-20"), "Biden", "Trump"))
+
+# Log and manifest (posted); the documents themselves stay in data/
+manifest <- list(source = "GovInfo API, collection CPD", query = cpd_query,
+                 collected_at = format(Sys.time(), tz = "UTC", usetz = TRUE),
+                 n_found = nrow(cpd_list), n_text = nrow(cpd),
+                 n_missing_text = nrow(cpd_list) - nrow(cpd),
+                 by_administration = as.list(table(cpd$administration)))
+jsonlite::write_json(manifest, "cpd_manifest.json", auto_unbox = TRUE, pretty = TRUE)
+write_csv(cpd_txt |> select(packageId, status), "cpd_download_log.csv")
+cpd_summary <- count(cpd, administration)
+knitr::kable(cpd_summary, col.names = c("Administration", "Documents"))
+cat("Search results:", nrow(cpd_list), "; readable documents:", nrow(cpd),
+    "; missing or unreadable:", nrow(cpd_list) - nrow(cpd), "\n")
+```
+
+```{r}
+#| label: cpd-corpus
+corp_cpd <- corpus(cpd, docid_field = "packageId", text_field = "text")
+toks_cpd <- tokens(corp_cpd, remove_punct = TRUE, remove_numbers = TRUE)
+
+# Xi in context: read before counting
+kw <- kwic(toks_cpd, pattern = phrase("Xi Jinping"), window = 10)
+cat("Occurrences of 'Xi Jinping' in the downloaded texts:", nrow(kw), "\n")
+kw_view <- kw |> as_tibble() |> slice_sample(n = min(8L, nrow(kw))) |>
+  transmute(document = docname,
+            context = stringr::str_trunc(paste(pre, keyword, post), 170))
+knitr::kable(kw_view, col.names = c("Document", "KWIC excerpt"))
+```
+
+```{r}
+#| label: fig-cpd-keyness
+#| fig-cap: "Keyness: Biden vs. Trump administration documents that mention Xi Jinping"
+dfm_cpd <- toks_cpd |> tokens_tolower() |>
+  tokens_remove(c(stopwords("en"), "president", "u.s", "applause", "laughter")) |>
+  dfm() |> dfm_group(groups = administration)
+textstat_keyness(dfm_cpd, target = "Biden") |> textplot_keyness(n = 20)
+```
+
+The keyness plot compares vocabulary in documents returned for each administration,
+not the full record of U.S.–China policy. Differences may reflect subject matter, document
+types, and the number and length of documents as well as administration rhetoric.
+A keyword-in-context inspection is needed before treating any word as evidence of a
+specific policy position.
+
+### Comparing the two sources
+
+The **tweets** were written by members of the public, journalists and activists, for followers and
+hashtag audiences, and were selected by a keyword and a collection window. They tell us what a
+self-selected, very online public amplified during the summit: mostly retweets, outrage, and
+Taiwan. They **cannot be collected again**, because the API access that produced them no longer
+exists, and we can't check what the keyword missed. The **presidential documents** were written by
+the White House for the press and the record, then selected by the Office of the Federal Register's
+editorial rules and by my query. They show how two administrations *presented* the relationship,
+which is a claim about government communication, not about policy outcomes or public opinion.
+They are reproducible: anyone with a key can rerun the query. Neither source alone describes
+"US–China relations". One describes a slice of public attention, the other an official narrative.
+
+## Part 3 · U.S. presidential inaugural addresses, 1945–
+
+```{r}
+#| label: inaug
+cat("Latest address in the installed corpus:", tail(docnames(data_corpus_inaugural), 1), "\n")
+corp_in <- corpus_subset(data_corpus_inaugural, Year >= 1945)
+toks_in <- tokens(corp_in, remove_punct = TRUE)
+
+stats_in <- tibble(
+  doc   = docnames(corp_in),
+  year  = docvars(corp_in, "Year"),
+  president = docvars(corp_in, "President"),
+  party = docvars(corp_in, "Party"),
+  words = ntoken(toks_in),
+  ttr   = textstat_lexdiv(dfm(toks_in), measure = "TTR")$TTR,
+  mattr = textstat_lexdiv(toks_in, measure = "MATTR", MATTR_window = 100)$MATTR,
+  flesch = textstat_readability(corp_in, measure = "Flesch")$Flesch)
+knitr::kable(stats_in |> arrange(year) |> mutate(across(c(ttr, mattr, flesch), ~ round(.x, 2))),
+             caption = "Inaugural address statistics, 1945 onward")
+```
+
+```{r}
+#| label: fig-inaug-stats
+#| fig-cap: "Length, lexical diversity (MATTR) and readability (Flesch) of inaugural addresses"
+stats_in |> pivot_longer(c(words, mattr, flesch)) |>
+  mutate(name = recode(name, words = "Length (words)", mattr = "Lexical diversity (MATTR, 100-word window)",
+                       flesch = "Flesch reading ease (higher = easier)")) |>
+  ggplot(aes(year, value, colour = party)) + geom_point() + geom_smooth(aes(group = 1), se = FALSE, colour = "grey40") +
+  facet_wrap(~ name, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = NULL, colour = NULL) + theme_minimal() + theme(legend.position = "bottom")
+```
+
+I use MATTR alongside TTR because TTR falls mechanically as texts get longer.
+
+```{r}
+#| label: fig-inaug-simil
+#| fig-cap: "Cosine similarity between inaugural addresses (stopwords removed)"
+dfm_in <- toks_in |> tokens_tolower() |> tokens_remove(stopwords("en")) |> dfm()
+sim <- textstat_simil(dfm_in, method = "cosine", margin = "documents") |> as.matrix()
+as_tibble(sim, rownames = "a") |> pivot_longer(-a, names_to = "b", values_to = "cosine") |>
+  ggplot(aes(a, b, fill = cosine)) + geom_tile() +
+  scale_fill_viridis_c() + labs(x = NULL, y = NULL) +
+  theme_minimal() + theme(axis.text.x = element_text(angle = 90, hjust = 1, size = 7),
+                          axis.text.y = element_text(size = 7))
+
+# Most and least similar pairs
+sim_pairs <- as_tibble(sim, rownames = "a") |>
+  pivot_longer(-a, names_to = "b", values_to = "cosine") |>
+  filter(a < b) |> arrange(desc(cosine))
+knitr::kable(bind_rows(head(sim_pairs, 5), tail(sim_pairs, 5)) |>
+               mutate(cosine = round(cosine, 3)),
+             caption = "Five most and five least similar inaugural pairs")
+```
+
+```{r}
+#| label: fig-inaug-keyness
+#| fig-cap: "Keyness by party: Republican vs. Democratic inaugural addresses since 1945"
+dfm_in |> dfm_group(groups = Party) |>
+  textstat_keyness(target = "Republican") |> textplot_keyness(n = 20)
+```
+
+**Latest address.** The newest document in `data_corpus_inaugural` is
+**`r tail(docnames(data_corpus_inaugural), 1)`**.
+`r if (!any(grepl("^2025", docnames(data_corpus_inaugural)))) "The 2025 address is missing. I would add it from the GovInfo *Compilation of Presidential Documents* (collection CPD, the Inaugural Address of 20 January 2025), using the same API call as Part 2. That is the official text as published by the Office of the Federal Register. I would then append it with docvars Year = 2025, President = \"Trump\", FirstName = \"Donald J.\", Party = \"Republican\", via corpus() + c()." else "The 2025 address is included, so the corpus is current through the second Trump inauguration."`
+
+## Part 4 · What is Wordfish?
+
+```{r}
+#| label: fig-wordfish
+#| fig-cap: "Wordfish positions of inaugural addresses since 1945 (95% intervals)"
+dfm_wf <- dfm_in |> dfm_trim(min_termfreq = 5, min_docfreq = 3)
+d_left  <- which(docnames(dfm_wf) == "1965-Johnson")
+d_right <- which(docnames(dfm_wf) == "1981-Reagan")
+stopifnot(length(d_left) == 1, length(d_right) == 1)
+wf <- textmodel_wordfish(dfm_wf, dir = c(d_left, d_right))
+textplot_scale1d(wf, groups = docvars(dfm_wf, "Party"))
+```
+
+```{r}
+#| label: fig-wordfish-words
+#| fig-cap: "Word weights (beta) and fixed effects (psi)"
+textplot_scale1d(wf, margin = "features",
+                 highlighted = c("government", "freedom", "america", "world", "nation",
+                                 "peace", "people", "jobs", "god", "together", "union", "war"))
+```
+
+**Wordfish** (Slapin and Proksch, 2008) is an unsupervised one-dimensional
+scaling model. It assumes word counts follow Poisson distributions, with
+$\log(\lambda_{ij}) = \alpha_i + \psi_j + \beta_j\theta_i$.
+Here $\alpha_i$ accounts for document length, $\psi_j$ for a word's general
+frequency, $\beta_j$ for how strongly it distinguishes documents, and
+$\theta_i$ for a document's position on the latent dimension. The conditional
+independence and single-dimension assumptions simplify how word counts arise.
+The fitted dimension is not automatically ideology: it could reflect time,
+ceremonial style, topic or other differences. To establish an ideological
+interpretation, I would examine the most discriminating words, compare the
+positions with external measures, and test robustness to vocabulary and period.
+`dir` fixes the otherwise arbitrary orientation of the scale: Johnson (1965)
+is anchored to the lower end relative to Reagan (1981). This is a labeling
+choice, not proof that the resulting dimension measures left–right ideology.
+
+## Report
+
+The three corpora were produced in different ways, which limits the claims I can make
+from their patterns. The archived 2021 summit tweets were captured through a keyword
+search over a particular time window. They represent people and accounts that posted
+within that collection design, with retweets giving repeated messages extra weight.
+The frequent-word table and hashtag and mention networks show what circulated in
+this archive. They do not measure national public opinion, and the original API
+access used to create the archive is no longer available for replication.
+
+The GovInfo Compilation of Presidential Documents is different: the White House
+produced statements, remarks, interviews and readouts for public communication,
+and the Office of the Federal Register assembled the published record. I then
+selected documents mentioning the exact phrase “Xi Jinping” since January 20,
+2021. The search returned **`r nrow(cpd_list)`** documents, of which
+**`r nrow(cpd)`** had readable text (**`r nrow(cpd_list) - nrow(cpd)`**
+missing or unreadable). In the usable texts, **`r sum(cpd$administration == "Biden")`**
+are dated before January 20, 2025, and **`r sum(cpd$administration == "Trump")`**
+are dated on or after that date. The keyness comparison concerns the
+vocabulary of these *selected publications*, not all presidential speech or
+actual policy outcomes. A document that calls him only “President Xi” may
+be omitted. Keyword-in-context results are useful for checking whether
+mentions occur in substantive remarks or in routine lists and summaries.
+The download log and manifest document this collection, including gaps.
+
+Comparing the tweet and government sources is therefore a comparison of
+publicly circulated commentary with official communication, not a comparison
+of two representative populations. Tweets were addressed to followers and
+online audiences; CPD documents were addressed to the press and public
+record. Their authors, selection rules, and intended audiences are distinct.
+Neither source can independently establish what happened in private summit
+discussions or what Americans as a whole believed about China.
+
+The inaugural addresses form a third kind of corpus, selected by a
+constitutional and political tradition rather than a keyword search. The
+installed quanteda corpus includes **`r tail(docnames(data_corpus_inaugural), 1)`**.
+The analysis covers **`r nrow(stats_in)`** addresses from 1945 onward.
+Length varies considerably: the shortest contains
+**`r min(stats_in$words)`** words and the longest **`r max(stats_in$words)`**.
+I report both type–token ratio and moving-average type–token ratio (MATTR),
+because ordinary TTR is sensitive to document length. Flesch scores also
+vary; they are indicators of reading ease, not direct evidence of audience
+comprehension.
+
+The cosine-similarity matrix shows shared vocabulary, not necessarily
+shared political positions. The highest-scoring pair is
+**`r sim_pairs$a[1]`** and **`r sim_pairs$b[1]`**
+(cosine **`r round(sim_pairs$cosine[1], 3)`**).
+Keyness by party describes terms that are disproportionately frequent in
+these groups of ceremonial speeches; it does not isolate a party effect
+from time, president, or speechwriter. Wordfish similarly extracts one
+latent dimension from word counts without knowing what that dimension
+means. Its position plot and discriminating words need to be checked
+against outside evidence before calling it ideology. Taken together, the
+three analyses show why a corpus's production and selection process
+should be part of the interpretation rather than an afterthought.
