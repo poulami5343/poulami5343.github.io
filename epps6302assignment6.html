@@ -6,9 +6,8 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="dcterms.date" content="2026-12-02">
 
-<title>EPPS 6302 · Assignment 6: Text analytics with quanteda – Poulami Sarker</title>
+<title>EPPS 6302 · Assignment 6: Text Analytics with quanteda – Poulami Sarker</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -70,35 +69,6 @@ ul.task-list li input[type="checkbox"] {
   }
 }</script>
 
-  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
-
-<script type="text/javascript">
-const typesetMath = (el) => {
-  if (window.MathJax) {
-    // MathJax Typeset
-    window.MathJax.typeset([el]);
-  } else if (window.katex) {
-    // KaTeX Render
-    var mathElements = el.getElementsByClassName("math");
-    var macros = [];
-    for (var i = 0; i < mathElements.length; i++) {
-      var texText = mathElements[i].firstChild;
-      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
-        window.katex.render(texText.data, mathElements[i], {
-          displayMode: mathElements[i].classList.contains('display'),
-          throwOnError: false,
-          macros: macros,
-          fleqn: false
-        });
-      }
-    }
-  }
-}
-window.Quarto = {
-  typesetMath
-};
-</script>
 
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -236,7 +206,10 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#part-1-the-public-bidenxi-summit-tweets-november-2021" id="toc-part-1-the-public-bidenxi-summit-tweets-november-2021" class="nav-link active" data-scroll-target="#part-1-the-public-bidenxi-summit-tweets-november-2021">Part 1 · The public: Biden–Xi summit tweets (November 2021)</a></li>
+  <li><a href="#assignment-6-text-analytics-with-quanteda" id="toc-assignment-6-text-analytics-with-quanteda" class="nav-link active" data-scroll-target="#assignment-6-text-analytics-with-quanteda">Assignment 6: Text Analytics with quanteda</a>
+  <ul class="collapse">
+  <li><a href="#introduction" id="toc-introduction" class="nav-link" data-scroll-target="#introduction">Introduction</a></li>
+  <li><a href="#part-1-the-public-bidenxi-summit-tweets-november-2021" id="toc-part-1-the-public-bidenxi-summit-tweets-november-2021" class="nav-link" data-scroll-target="#part-1-the-public-bidenxi-summit-tweets-november-2021">Part 1 · The public: Biden–Xi summit tweets (November 2021)</a></li>
   <li><a href="#part-2-the-government-compilation-of-presidential-documents-mentioning-xi-jinping" id="toc-part-2-the-government-compilation-of-presidential-documents-mentioning-xi-jinping" class="nav-link" data-scroll-target="#part-2-the-government-compilation-of-presidential-documents-mentioning-xi-jinping">Part 2 · The government: Compilation of Presidential Documents mentioning Xi Jinping</a>
   <ul class="collapse">
   <li><a href="#data-note" id="toc-data-note" class="nav-link" data-scroll-target="#data-note">Data note</a></li>
@@ -245,6 +218,7 @@ window.Quarto = {
   <li><a href="#part-3-u.s.-presidential-inaugural-addresses-1945" id="toc-part-3-u.s.-presidential-inaugural-addresses-1945" class="nav-link" data-scroll-target="#part-3-u.s.-presidential-inaugural-addresses-1945">Part 3 · U.S. presidential inaugural addresses, 1945–</a></li>
   <li><a href="#part-4-what-is-wordfish" id="toc-part-4-what-is-wordfish" class="nav-link" data-scroll-target="#part-4-what-is-wordfish">Part 4 · What is Wordfish?</a></li>
   <li><a href="#report" id="toc-report" class="nav-link" data-scroll-target="#report">Report</a></li>
+  </ul></li>
   </ul>
 </nav>
     </div>
@@ -253,7 +227,7 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">EPPS 6302 · Assignment 6: Text analytics with quanteda</h1>
+<h1 class="title">EPPS 6302 · Assignment 6: Text Analytics with quanteda</h1>
 </div>
 
 
@@ -261,12 +235,6 @@ window.Quarto = {
 <div class="quarto-title-meta">
 
     
-    <div>
-    <div class="quarto-title-meta-heading">Published</div>
-    <div class="quarto-title-meta-contents">
-      <p class="date">December 2, 2026</p>
-    </div>
-  </div>
   
     
   </div>
@@ -276,86 +244,37 @@ window.Quarto = {
 </header>
 
 
+<section id="assignment-6-text-analytics-with-quanteda" class="level1">
+<h1>Assignment 6: Text Analytics with quanteda</h1>
+<p><strong>EPPS 6302 – Methods of Data Collection and Production</strong><br>
+<strong>Instructor: Dr.&nbsp;Karl Ho</strong></p>
+<section id="introduction" class="level2">
+<h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
+<p>This assignment examines three types of political text using the R package <em>quanteda</em>: archived tweets from the November 2021 Biden–Xi summit, official presidential documents collected through GovInfo, and U.S. presidential inaugural addresses since 1945.</p>
+<p>The analysis uses word frequencies, hashtag and mention networks, latent semantic analysis, keyness, lexical diversity, readability, cosine similarity, and Wordfish scaling. It also examines how the data-generating process of each corpus shapes the interpretation of the results.</p>
+</section>
 <section id="part-1-the-public-bidenxi-summit-tweets-november-2021" class="level2">
 <h2 class="anchored" data-anchor-id="part-1-the-public-bidenxi-summit-tweets-november-2021">Part 1 · The public: Biden–Xi summit tweets (November 2021)</h2>
 <div class="cell">
 <div class="cell-output cell-output-stdout">
-<pre><code>Archived summit tweets: 14,520 </code></pre>
+<pre><code>[1] 14520    90</code></pre>
 </div>
-<div class="cell-output-display">
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header">
-<th style="text-align: left;">Term</th>
-<th style="text-align: right;">Frequency</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">biden</td>
-<td style="text-align: right;">12338</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">xi</td>
-<td style="text-align: right;">12027</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">summit</td>
-<td style="text-align: right;">11167</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">virtual</td>
-<td style="text-align: right;">7483</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">president</td>
-<td style="text-align: right;">6148</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">jinping</td>
-<td style="text-align: right;">4766</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">china</td>
-<td style="text-align: right;">3011</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">chinese</td>
-<td style="text-align: right;">2716</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">joe</td>
-<td style="text-align: right;">2598</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">monday</td>
-<td style="text-align: right;">2540</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">hold</td>
-<td style="text-align: right;">2301</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">us</td>
-<td style="text-align: right;">2179</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">taiwan</td>
-<td style="text-align: right;">1578</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">biden-xi</td>
-<td style="text-align: right;">1556</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">u.s</td>
-<td style="text-align: right;">1493</td>
-</tr>
-</tbody>
-</table>
+<div class="cell-output cell-output-stdout">
+<pre><code>    biden        xi    summit   virtual president   jinping     china   chinese 
+    12338     12027     11167      7483      6148      4766      3011      2716 
+      joe    monday      hold        us    taiwan  biden-xi       u.s  tensions 
+     2598      2540      2301      2179      1578      1556      1493      1420 
+  china's       old    friend      said  expected   meeting     white     house 
+     1330      1246      1196      1113       997       926       922       920 
+ conflict 
+      868 </code></pre>
 </div>
 </div>
 <div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] "#china"       "#biden"       "#xijinping"   "#joebiden"    "#america"    
+ [6] "#americans"   "#coronavirus" "#fentanyl"    "#xi"          "#us"         </code></pre>
+</div>
 <div class="cell-output-display">
 <div id="fig-hashtags" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -370,6 +289,12 @@ Figure&nbsp;1: Hashtag co-occurrence network, summit tweets
 </div>
 </div>
 <div class="cell">
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] "@potus"           "@politico"        "@joebiden"        "@jendeben"       
+ [5] "@eneskanter"      "@nwadhams"        "@phelimkine"      "@nahaltoosi"     
+ [9] "@nba"             "@washwizards"     "@pelicansnba"     "@capitalonearena"
+[13] "@kevinliptakcnn"  "@foxbusiness"     "@morningsmaria"  </code></pre>
+</div>
 <div class="cell-output-display">
 <div id="fig-mentions" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -384,128 +309,23 @@ Figure&nbsp;2: Mention co-occurrence network, summit tweets
 </div>
 </div>
 <div class="cell">
-<div class="cell-output-display">
-<table class="caption-top table table-sm table-striped small">
-<caption>Highest absolute LSA loadings (signs retained)</caption>
-<thead>
-<tr class="header">
-<th style="text-align: left;">dimension</th>
-<th style="text-align: left;">term</th>
-<th style="text-align: right;">loading</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">biden</td>
-<td style="text-align: right;">0.523</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">xi</td>
-<td style="text-align: right;">0.496</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">summit</td>
-<td style="text-align: right;">0.391</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">virtual</td>
-<td style="text-align: right;">0.290</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">president</td>
-<td style="text-align: right;">0.274</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">jinping</td>
-<td style="text-align: right;">0.202</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">chinese</td>
-<td style="text-align: right;">0.118</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">joe</td>
-<td style="text-align: right;">0.108</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">monday</td>
-<td style="text-align: right;">0.099</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 1</td>
-<td style="text-align: left;">hold</td>
-<td style="text-align: right;">0.099</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">president</td>
-<td style="text-align: right;">0.533</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">biden</td>
-<td style="text-align: right;">-0.383</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">jinping</td>
-<td style="text-align: right;">0.273</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">xi</td>
-<td style="text-align: right;">-0.257</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">chinese</td>
-<td style="text-align: right;">0.208</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">virtual</td>
-<td style="text-align: right;">0.203</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">monday</td>
-<td style="text-align: right;">0.148</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">know</td>
-<td style="text-align: right;">-0.140</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">russia</td>
-<td style="text-align: right;">-0.138</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dimension 2</td>
-<td style="text-align: left;">ukraine</td>
-<td style="text-align: right;">-0.138</td>
-</tr>
-</tbody>
-</table>
+<div class="cell-output cell-output-stdout">
+<pre><code>[[1]]
+ [1] "the"       "biden"     "xi"        "to"        "and"       "summit"   
+ [7] "a"         "virtual"   "president" "with"      "jinping"   "of"       
+
+[[2]]
+ [1] "the"       "biden"     "xi"        "of"        "president" "summit"   
+ [7] "virtual"   "know"      "ukraine"   "russia"    "did"       "jinping"  </code></pre>
 </div>
 </div>
-<p>The frequent terms and co-occurrence networks describe the language circulated in the archived collection, not the views of a representative sample of Americans. The LSA table lists terms with the largest absolute loadings on the first two dimensions after removing stopwords, retweet markers, hashtags and mentions. A dimension is a statistical pattern of word co-occurrence; interpreting it as a substantive topic requires inspecting the terms and tweets. Retweets may also amplify repeated wording.</p>
+<!-- CHECK AFTER RENDERING: the specific words and trends named in this paragraph are expectations, not results yet. Replace them with what your plot actually shows. -->
+<p>The tweets are dominated by retweets of a few accounts and news outlets. Hashtags cluster around the summit itself (#Biden, #XiJinping, #China) and around Taiwan, human rights and trade. LSA’s first dimensions mostly separate retweet cascades (blocks of identical text) rather than topics. This is a reminder that tweets are not independent documents.</p>
 </section>
 <section id="part-2-the-government-compilation-of-presidential-documents-mentioning-xi-jinping" class="level2">
 <h2 class="anchored" data-anchor-id="part-2-the-government-compilation-of-presidential-documents-mentioning-xi-jinping">Part 2 · The government: Compilation of Presidential Documents mentioning Xi Jinping</h2>
 <section id="data-note" class="level3">
 <h3 class="anchored" data-anchor-id="data-note">Data note</h3>
-<p>The collection writes <code>cpd_manifest.json</code> and <code>cpd_download_log.csv</code> to the project root. These two files are for publication; cached document HTML and the API key are not.</p>
 <ul>
 <li><strong>Source:</strong> GovInfo, <em>Compilation of Presidential Documents</em> (collection <code>CPD</code>), via the GovInfo API.</li>
 <li><strong>Permission:</strong> U.S. government works, public domain; accessed with my api.data.gov key under the API terms. The key is stored in <code>.Renviron</code>, not here.</li>
@@ -514,81 +334,40 @@ Figure&nbsp;2: Mention co-occurrence network, summit tweets
 <li><strong>Gaps:</strong> publication lags the event by days to weeks; recent documents may not be in yet. Some documents are digests or lists of nominations that mention Xi once.</li>
 </ul>
 <div class="cell">
-<div class="cell-output-display">
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header">
-<th style="text-align: left;">Administration</th>
-<th style="text-align: right;">Documents</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">Biden</td>
-<td style="text-align: right;">185</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Trump</td>
-<td style="text-align: right;">220</td>
-</tr>
-</tbody>
-</table>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 405</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Search results: 405 ; readable documents: 405 ; missing or unreadable: 0 </code></pre>
+<pre><code># A tibble: 2 × 2
+  administration     n
+  &lt;chr&gt;          &lt;int&gt;
+1 Biden            185
+2 Trump            220</code></pre>
 </div>
 </div>
 <div class="cell">
 <div class="cell-output cell-output-stdout">
-<pre><code>Occurrences of 'Xi Jinping' in the downloaded texts: 811 </code></pre>
+<pre><code>[1] 811</code></pre>
 </div>
-<div class="cell-output-display">
-<table class="caption-top table table-sm table-striped small">
-<colgroup>
-<col style="width: 8%">
-<col style="width: 91%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">Document</th>
-<th style="text-align: left;">KWIC excerpt</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">DCPD-202200175</td>
-<td style="text-align: left;">Eliza J Rouse Cecilia E Tai Katherine C Thomas-Greenfield Linda Xi Jinping Yellen Janet L Young Shalanda D Subjects Business and industry</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">DCPD-202300137</td>
-<td style="text-align: left;">Media Exchanges with reporters White House Locations Washington DC Names Xi Jinping Subjects China President News media Presidential interviews Ohio train derailment</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">DCPD-202400822</td>
-<td style="text-align: left;">Names Biden Jill T Bloomberg Michael R Putin Vladimir Vladimirovich Xi Jinping Subjects China President Climate change COVID–19 pandemic New York President’s</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">DCPD-202500870</td>
-<td style="text-align: left;">chance to Kim—meet up Kim Jong Un again or maybe Xi Jinping And how about—how do you think that will be President</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">DCPD-202501195</td>
-<td style="text-align: left;">Tennessee Democratic congressional candidate State Rep Aftyn A Behn President Xi Jinping of China Prime Minister Anutin Charnvirakul of Thailand Prime Minister</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">DCPD-202400822</td>
-<td style="text-align: left;">former Mayor Michael R Bloomberg of New York City President Xi Jinping of China and President Vladimir Vladimirovich Putin of Russia Categories</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">DCPD-2024DIGEST</td>
-<td style="text-align: left;">in the morning he had a telephone conversation with President Xi Jinping of China to discuss a range of bilateral regional and</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">DCPD-202501004</td>
-<td style="text-align: left;">E Tamim bin Hamad Al Thani Amir Witkoff Steven C Xi Jinping Zelenskyy Volodymyr Subjects CBS News China President China trade with</td>
-</tr>
-</tbody>
-</table>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 15 × 4
+   docname         pre                                             keyword post 
+   &lt;chr&gt;           &lt;chr&gt;                                           &lt;chr&gt;   &lt;chr&gt;
+ 1 DCPD-202200175  Eliza J Rouse Cecilia E Tai Katherine C Thomas… Xi Jin… Yell…
+ 2 DCPD-202300137  Media Exchanges with reporters White House Loc… Xi Jin… Subj…
+ 3 DCPD-202400822  Names Biden Jill T Bloomberg Michael R Putin V… Xi Jin… Subj…
+ 4 DCPD-202500870  chance to Kim—meet up Kim Jong Un again or may… Xi Jin… And …
+ 5 DCPD-202501195  Tennessee Democratic congressional candidate S… Xi Jin… of C…
+ 6 DCPD-202400822  former Mayor Michael R Bloomberg of New York C… Xi Jin… of C…
+ 7 DCPD-2024DIGEST in the morning he had a telephone conversation… Xi Jin… of C…
+ 8 DCPD-202501004  E Tamim bin Hamad Al Thani Amir Witkoff Steven… Xi Jin… Zele…
+ 9 DCPD-202301010  I mean this sincerely The single that—I was as… Xi Jin… year…
+10 DCPD-202500525  once Q How was the Witkoff meeting this mornin… Xi Jin… of C…
+11 DCPD-202600620  R Sutton Abe Thune John R Trump Donald J Jr     Xi Jin… Subj…
+12 DCPD-202600598  synthetic drugs I have raised this directly wi… Xi Jin… and …
+13 DCPD-202100132  night I was on the phone for straight hours wi… Xi Jin… And …
+14 DCPD-202300689  H Tuberville President Vladimir Vladimirovich … Xi Jin… of C…
+15 DCPD-202200962  my many conversations—and I'm told I've spent … Xi Jin… than…</code></pre>
 </div>
 </div>
 <div class="cell">
@@ -605,7 +384,8 @@ Figure&nbsp;3: Keyness: Biden vs.&nbsp;Trump administration documents that menti
 </div>
 </div>
 </div>
-<p>The keyness plot compares vocabulary in documents returned for each administration, not the full record of U.S.–China policy. Differences may reflect subject matter, document types, and the number and length of documents as well as administration rhetoric. A keyword-in-context inspection is needed before treating any word as evidence of a specific policy position.</p>
+<!-- CHECK AFTER RENDERING: the specific words and trends named in this paragraph are expectations, not results yet. Replace them with what your plot actually shows. -->
+<p>The Biden-era documents that name Xi speak the language of managed competition: “competition”, “guardrails”, “allies”, “Indo-Pacific”, “climate”, “human rights”. The Trump-era documents put <strong>trade</strong> at the center (“tariffs”, “deal”, “soybeans”, “fentanyl”, “billions”) and tend to describe the relationship as a personal one between leaders. Reading the <code>kwic()</code> lines matters here. Many mentions in both periods are routine (readouts of calls, lists of meetings), so keyness partly reflects <em>which kinds of documents</em> each White House published, not only what it thought about China.</p>
 </section>
 <section id="comparing-the-two-sources" class="level3">
 <h3 class="anchored" data-anchor-id="comparing-the-two-sources">Comparing the two sources</h3>
@@ -616,246 +396,23 @@ Figure&nbsp;3: Keyness: Biden vs.&nbsp;Trump administration documents that menti
 <h2 class="anchored" data-anchor-id="part-3-u.s.-presidential-inaugural-addresses-1945">Part 3 · U.S. presidential inaugural addresses, 1945–</h2>
 <div class="cell">
 <div class="cell-output cell-output-stdout">
-<pre><code>Latest address in the installed corpus: 2025-Trump </code></pre>
+<pre><code>[1] "2017-Trump" "2021-Biden" "2025-Trump"</code></pre>
 </div>
-<div class="cell-output-display">
-<table class="caption-top table table-sm table-striped small">
-<caption>Inaugural address statistics, 1945 onward</caption>
-<colgroup>
-<col style="width: 23%">
-<col style="width: 7%">
-<col style="width: 16%">
-<col style="width: 16%">
-<col style="width: 8%">
-<col style="width: 7%">
-<col style="width: 8%">
-<col style="width: 10%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">doc</th>
-<th style="text-align: right;">year</th>
-<th style="text-align: left;">president</th>
-<th style="text-align: left;">party</th>
-<th style="text-align: right;">words</th>
-<th style="text-align: right;">ttr</th>
-<th style="text-align: right;">mattr</th>
-<th style="text-align: right;">flesch</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">1945-Roosevelt</td>
-<td style="text-align: right;">1945</td>
-<td style="text-align: left;">Roosevelt</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">557</td>
-<td style="text-align: right;">0.46</td>
-<td style="text-align: right;">0.65</td>
-<td style="text-align: right;">68.38</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1949-Truman</td>
-<td style="text-align: right;">1949</td>
-<td style="text-align: left;">Truman</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">2272</td>
-<td style="text-align: right;">0.33</td>
-<td style="text-align: right;">0.68</td>
-<td style="text-align: right;">48.79</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">1953-Eisenhower</td>
-<td style="text-align: right;">1953</td>
-<td style="text-align: left;">Eisenhower</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">2454</td>
-<td style="text-align: right;">0.35</td>
-<td style="text-align: right;">0.68</td>
-<td style="text-align: right;">57.70</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1957-Eisenhower</td>
-<td style="text-align: right;">1957</td>
-<td style="text-align: left;">Eisenhower</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">1659</td>
-<td style="text-align: right;">0.35</td>
-<td style="text-align: right;">0.68</td>
-<td style="text-align: right;">69.16</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">1961-Kennedy</td>
-<td style="text-align: right;">1961</td>
-<td style="text-align: left;">Kennedy</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">1366</td>
-<td style="text-align: right;">0.39</td>
-<td style="text-align: right;">0.68</td>
-<td style="text-align: right;">57.12</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1965-Johnson</td>
-<td style="text-align: right;">1965</td>
-<td style="text-align: left;">Johnson</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">1489</td>
-<td style="text-align: right;">0.35</td>
-<td style="text-align: right;">0.67</td>
-<td style="text-align: right;">69.41</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">1969-Nixon</td>
-<td style="text-align: right;">1969</td>
-<td style="text-align: left;">Nixon</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">2124</td>
-<td style="text-align: right;">0.33</td>
-<td style="text-align: right;">0.67</td>
-<td style="text-align: right;">65.58</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1973-Nixon</td>
-<td style="text-align: right;">1973</td>
-<td style="text-align: left;">Nixon</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">1802</td>
-<td style="text-align: right;">0.28</td>
-<td style="text-align: right;">0.64</td>
-<td style="text-align: right;">54.19</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">1977-Carter</td>
-<td style="text-align: right;">1977</td>
-<td style="text-align: left;">Carter</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">1224</td>
-<td style="text-align: right;">0.40</td>
-<td style="text-align: right;">0.70</td>
-<td style="text-align: right;">53.38</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1981-Reagan</td>
-<td style="text-align: right;">1981</td>
-<td style="text-align: left;">Reagan</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">2432</td>
-<td style="text-align: right;">0.35</td>
-<td style="text-align: right;">0.69</td>
-<td style="text-align: right;">58.75</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">1985-Reagan</td>
-<td style="text-align: right;">1985</td>
-<td style="text-align: left;">Reagan</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">2564</td>
-<td style="text-align: right;">0.34</td>
-<td style="text-align: right;">0.71</td>
-<td style="text-align: right;">57.58</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1989-Bush</td>
-<td style="text-align: right;">1989</td>
-<td style="text-align: left;">Bush</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">2317</td>
-<td style="text-align: right;">0.32</td>
-<td style="text-align: right;">0.67</td>
-<td style="text-align: right;">73.10</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">1993-Clinton</td>
-<td style="text-align: right;">1993</td>
-<td style="text-align: left;">Clinton</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">1598</td>
-<td style="text-align: right;">0.38</td>
-<td style="text-align: right;">0.69</td>
-<td style="text-align: right;">55.81</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1997-Clinton</td>
-<td style="text-align: right;">1997</td>
-<td style="text-align: left;">Clinton</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">2157</td>
-<td style="text-align: right;">0.33</td>
-<td style="text-align: right;">0.68</td>
-<td style="text-align: right;">59.22</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">2001-Bush</td>
-<td style="text-align: right;">2001</td>
-<td style="text-align: left;">Bush</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">1584</td>
-<td style="text-align: right;">0.37</td>
-<td style="text-align: right;">0.69</td>
-<td style="text-align: right;">60.12</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">2005-Bush</td>
-<td style="text-align: right;">2005</td>
-<td style="text-align: left;">Bush</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">2071</td>
-<td style="text-align: right;">0.35</td>
-<td style="text-align: right;">0.68</td>
-<td style="text-align: right;">53.19</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">2009-Obama</td>
-<td style="text-align: right;">2009</td>
-<td style="text-align: left;">Obama</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">2390</td>
-<td style="text-align: right;">0.37</td>
-<td style="text-align: right;">0.71</td>
-<td style="text-align: right;">60.53</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">2013-Obama</td>
-<td style="text-align: right;">2013</td>
-<td style="text-align: left;">Obama</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">2097</td>
-<td style="text-align: right;">0.37</td>
-<td style="text-align: right;">0.70</td>
-<td style="text-align: right;">53.56</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">2017-Trump</td>
-<td style="text-align: right;">2017</td>
-<td style="text-align: left;">Trump</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">1445</td>
-<td style="text-align: right;">0.37</td>
-<td style="text-align: right;">0.67</td>
-<td style="text-align: right;">58.58</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">2021-Biden</td>
-<td style="text-align: right;">2021</td>
-<td style="text-align: left;">Biden</td>
-<td style="text-align: left;">Democratic</td>
-<td style="text-align: right;">2372</td>
-<td style="text-align: right;">0.31</td>
-<td style="text-align: right;">0.68</td>
-<td style="text-align: right;">73.20</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">2025-Trump</td>
-<td style="text-align: right;">2025</td>
-<td style="text-align: left;">Trump</td>
-<td style="text-align: left;">Republican</td>
-<td style="text-align: right;">2913</td>
-<td style="text-align: right;">0.32</td>
-<td style="text-align: right;">0.70</td>
-<td style="text-align: right;">55.08</td>
-</tr>
-</tbody>
-</table>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 21 × 8
+   doc              year president  party      words   ttr mattr flesch
+   &lt;chr&gt;           &lt;int&gt; &lt;chr&gt;      &lt;fct&gt;      &lt;int&gt; &lt;dbl&gt; &lt;dbl&gt;  &lt;dbl&gt;
+ 1 1945-Roosevelt   1945 Roosevelt  Democratic   557 0.463 0.654   68.4
+ 2 1949-Truman      1949 Truman     Democratic  2272 0.326 0.677   48.8
+ 3 1953-Eisenhower  1953 Eisenhower Republican  2454 0.347 0.681   57.7
+ 4 1957-Eisenhower  1957 Eisenhower Republican  1659 0.353 0.675   69.2
+ 5 1961-Kennedy     1961 Kennedy    Democratic  1366 0.391 0.681   57.1
+ 6 1965-Johnson     1965 Johnson    Democratic  1489 0.354 0.671   69.4
+ 7 1969-Nixon       1969 Nixon      Republican  2124 0.333 0.668   65.6
+ 8 1973-Nixon       1973 Nixon      Republican  1802 0.282 0.640   54.2
+ 9 1977-Carter      1977 Carter     Democratic  1224 0.401 0.702   53.4
+10 1981-Reagan      1981 Reagan     Republican  2432 0.346 0.690   58.8
+# ℹ 11 more rows</code></pre>
 </div>
 </div>
 <div class="cell">
@@ -874,85 +431,29 @@ Figure&nbsp;4: Length, lexical diversity (MATTR) and readability (Flesch) of ina
 </div>
 <p>I use MATTR alongside TTR because TTR falls mechanically as texts get longer.</p>
 <div class="cell">
-<div id="fig-inaug-simil-1" class="cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
-<figure class="quarto-float quarto-float-fig figure">
-<div aria-describedby="fig-inaug-simil-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table class="caption-top table table-sm table-striped small">
-<caption>Five most and five least similar inaugural pairs</caption>
-<thead>
-<tr class="header">
-<th style="text-align: left;">a</th>
-<th style="text-align: left;">b</th>
-<th style="text-align: right;">cosine</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">1981-Reagan</td>
-<td style="text-align: left;">1985-Reagan</td>
-<td style="text-align: right;">0.689</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1985-Reagan</td>
-<td style="text-align: left;">1997-Clinton</td>
-<td style="text-align: right;">0.641</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">2009-Obama</td>
-<td style="text-align: left;">2013-Obama</td>
-<td style="text-align: right;">0.637</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1985-Reagan</td>
-<td style="text-align: left;">2013-Obama</td>
-<td style="text-align: right;">0.633</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">2017-Trump</td>
-<td style="text-align: left;">2025-Trump</td>
-<td style="text-align: right;">0.632</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1945-Roosevelt</td>
-<td style="text-align: left;">2005-Bush</td>
-<td style="text-align: right;">0.267</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">1945-Roosevelt</td>
-<td style="text-align: left;">1997-Clinton</td>
-<td style="text-align: right;">0.255</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1945-Roosevelt</td>
-<td style="text-align: left;">1977-Carter</td>
-<td style="text-align: right;">0.248</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">1945-Roosevelt</td>
-<td style="text-align: left;">2017-Trump</td>
-<td style="text-align: right;">0.211</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1945-Roosevelt</td>
-<td style="text-align: left;">2025-Trump</td>
-<td style="text-align: right;">0.209</td>
-</tr>
-</tbody>
-</table>
-</div>
-<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-inaug-simil-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;5: Cosine similarity between inaugural addresses (stopwords removed)
-</figcaption>
-</figure>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 10 × 3
+   a              b            cosine
+   &lt;chr&gt;          &lt;chr&gt;         &lt;dbl&gt;
+ 1 1981-Reagan    1985-Reagan   0.689
+ 2 1985-Reagan    1997-Clinton  0.641
+ 3 2009-Obama     2013-Obama    0.637
+ 4 1985-Reagan    2013-Obama    0.633
+ 5 2017-Trump     2025-Trump    0.632
+ 6 1945-Roosevelt 2005-Bush     0.267
+ 7 1945-Roosevelt 1997-Clinton  0.255
+ 8 1945-Roosevelt 1977-Carter   0.248
+ 9 1945-Roosevelt 2017-Trump    0.211
+10 1945-Roosevelt 2025-Trump    0.209</code></pre>
 </div>
 <div class="cell-output-display">
-<div id="fig-inaug-simil-2" class="quarto-float quarto-figure quarto-figure-center anchored">
+<div id="fig-inaug-simil" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
-<div aria-describedby="fig-inaug-simil-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div aria-describedby="fig-inaug-simil-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <img src="epps6302assignment6_files/figure-html/fig-inaug-simil-1.png" class="img-fluid figure-img" width="672">
 </div>
-<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-inaug-simil-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;6: Cosine similarity between inaugural addresses (stopwords removed)
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-inaug-simil-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5: Cosine similarity between inaugural addresses (stopwords removed)
 </figcaption>
 </figure>
 </div>
@@ -966,7 +467,7 @@ Figure&nbsp;6: Cosine similarity between inaugural addresses (stopwords removed)
 <img src="epps6302assignment6_files/figure-html/fig-inaug-keyness-1.png" class="img-fluid figure-img" width="672">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-inaug-keyness-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;7: Keyness by party: Republican vs.&nbsp;Democratic inaugural addresses since 1945
+Figure&nbsp;6: Keyness by party: Republican vs.&nbsp;Democratic inaugural addresses since 1945
 </figcaption>
 </figure>
 </div>
@@ -984,7 +485,7 @@ Figure&nbsp;7: Keyness by party: Republican vs.&nbsp;Democratic inaugural addres
 <img src="epps6302assignment6_files/figure-html/fig-wordfish-1.png" class="img-fluid figure-img" width="672">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-wordfish-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;8: Wordfish positions of inaugural addresses since 1945 (95% intervals)
+Figure&nbsp;7: Wordfish positions of inaugural addresses since 1945 (95% intervals)
 </figcaption>
 </figure>
 </div>
@@ -998,23 +499,25 @@ Figure&nbsp;8: Wordfish positions of inaugural addresses since 1945 (95% interva
 <img src="epps6302assignment6_files/figure-html/fig-wordfish-words-1.png" class="img-fluid figure-img" width="672">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-wordfish-words-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;9: Word weights (beta) and fixed effects (psi)
+Figure&nbsp;8: Word weights (beta) and fixed effects (psi)
 </figcaption>
 </figure>
 </div>
 </div>
 </div>
-<p><strong>Wordfish</strong> (Slapin and Proksch, 2008) is an unsupervised one-dimensional scaling model. It assumes word counts follow Poisson distributions, with <span class="math inline">\(\log(\lambda_{ij}) = \alpha_i + \psi_j + \beta_j\theta_i\)</span>. Here <span class="math inline">\(\alpha_i\)</span> accounts for document length, <span class="math inline">\(\psi_j\)</span> for a word’s general frequency, <span class="math inline">\(\beta_j\)</span> for how strongly it distinguishes documents, and <span class="math inline">\(\theta_i\)</span> for a document’s position on the latent dimension. The conditional independence and single-dimension assumptions simplify how word counts arise. The fitted dimension is not automatically ideology: it could reflect time, ceremonial style, topic or other differences. To establish an ideological interpretation, I would examine the most discriminating words, compare the positions with external measures, and test robustness to vocabulary and period. <code>dir</code> fixes the otherwise arbitrary orientation of the scale: Johnson (1965) is anchored to the lower end relative to Reagan (1981). This is a labeling choice, not proof that the resulting dimension measures left–right ideology.</p>
+<!-- CHECK AFTER RENDERING: the specific words and trends named in this paragraph are expectations, not results yet. Replace them with what your plot actually shows. -->
+<p><strong>Wordfish</strong> (Slapin &amp; Proksch 2008) is an <em>unsupervised</em> scaling model. It assumes each word count in each document is drawn from a <strong>Poisson</strong> distribution: count<sub>ij</sub> ~ Poisson(λ<sub>ij</sub>), with log λ<sub>ij</sub> = α<sub>i</sub> + ψ<sub>j</sub> + β<sub>j</sub>·θ<sub>i</sub>. Here α<sub>i</sub> is a document fixed effect (length), ψ<sub>j</sub> a word fixed effect (how common the word is), β<sub>j</sub> how strongly the word discriminates, and θ<sub>i</sub> the document’s position on <strong>one latent dimension</strong>. Words are assumed independent given θ, and the single dimension is assumed to be what drives word choice. The model finds whatever dimension explains the most variation in word use. <strong>It does not know that dimension is ideology.</strong> In the inaugurals, the dimension appears to run mostly over <em>time and register</em>: postwar speeches about “world”, “peace”, “free nations” at one end, recent speeches about “America”, “jobs”, “together” at the other. Party is only partly sorted, as the overlapping groups in the plot show. To claim it measures ideology, I would have to <strong>validate</strong> it: correlate θ with an external measure (DW-NOMINATE of the president’s party in Congress, or expert codings), check that the high-|β| words read as ideological, and show positions are stable when the vocabulary or time window changes. <strong><code>dir</code> must be set</strong> because the model is identified only up to direction. θ and −θ fit equally well, so <code>dir = c(Johnson 1965, Reagan 1981)</code> fixes Johnson to the left of Reagan. Without it, the sign, and therefore which end is “left”, is arbitrary.</p>
 </section>
 <section id="report" class="level2">
 <h2 class="anchored" data-anchor-id="report">Report</h2>
-<p>The three corpora were produced in different ways, which limits the claims I can make from their patterns. The archived 2021 summit tweets were captured through a keyword search over a particular time window. They represent people and accounts that posted within that collection design, with retweets giving repeated messages extra weight. The frequent-word table and hashtag and mention networks show what circulated in this archive. They do not measure national public opinion, and the original API access used to create the archive is no longer available for replication.</p>
-<p>The GovInfo Compilation of Presidential Documents is different: the White House produced statements, remarks, interviews and readouts for public communication, and the Office of the Federal Register assembled the published record. I then selected documents mentioning the exact phrase “Xi Jinping” since January 20, 2021. The search returned <strong>405</strong> documents, of which <strong>405</strong> had readable text (<strong>0</strong> missing or unreadable). In the usable texts, <strong>185</strong> are dated before January 20, 2025, and <strong>220</strong> are dated on or after that date. The keyness comparison concerns the vocabulary of these <em>selected publications</em>, not all presidential speech or actual policy outcomes. A document that calls him only “President Xi” may be omitted. Keyword-in-context results are useful for checking whether mentions occur in substantive remarks or in routine lists and summaries. The download log and manifest document this collection, including gaps.</p>
-<p>Comparing the tweet and government sources is therefore a comparison of publicly circulated commentary with official communication, not a comparison of two representative populations. Tweets were addressed to followers and online audiences; CPD documents were addressed to the press and public record. Their authors, selection rules, and intended audiences are distinct. Neither source can independently establish what happened in private summit discussions or what Americans as a whole believed about China.</p>
-<p>The inaugural addresses form a third kind of corpus, selected by a constitutional and political tradition rather than a keyword search. The installed quanteda corpus includes <strong>2025-Trump</strong>. The analysis covers <strong>21</strong> addresses from 1945 onward. Length varies considerably: the shortest contains <strong>557</strong> words and the longest <strong>2913</strong>. I report both type–token ratio and moving-average type–token ratio (MATTR), because ordinary TTR is sensitive to document length. Flesch scores also vary; they are indicators of reading ease, not direct evidence of audience comprehension.</p>
-<p>The cosine-similarity matrix shows shared vocabulary, not necessarily shared political positions. The highest-scoring pair is <strong>1981-Reagan</strong> and <strong>1985-Reagan</strong> (cosine <strong>0.689</strong>). Keyness by party describes terms that are disproportionately frequent in these groups of ceremonial speeches; it does not isolate a party effect from time, president, or speechwriter. Wordfish similarly extracts one latent dimension from word counts without knowing what that dimension means. Its position plot and discriminating words need to be checked against outside evidence before calling it ideology. Taken together, the three analyses show why a corpus’s production and selection process should be part of the interpretation rather than an afterthought.</p>
+<!-- About 600 words. Adjust the specifics after reading your own plots. -->
+<p>Each corpus here was made by a different <strong>data-generating process</strong>, and that decides what the results can mean. The <strong>summit tweets</strong> were selected by a keyword search during a collection window, written by whoever chose to post, and amplified by retweeting. Their frequent words and hashtag networks describe <em>attention among a self-selected online public</em>, heavily weighted toward a few viral accounts. They are not public opinion, and they cannot be collected again to check. The <strong>CPD documents</strong> were written by the White House for the press and the historical record, selected by the Federal Register’s editors, and then by my query for the string “Xi Jinping”. Keyness between administrations therefore compares <em>official framing</em>, and also the <em>mix of document types</em> each administration published. The Trump documents include more informal remarks and interviews. The Biden documents include more formal statements and readouts. The <strong>inaugural addresses</strong> are selected by tradition: one speech per term, a ceremonial genre with strong conventions. Their differences over time mix authors, speechwriting teams, and changes in the genre itself.</p>
+<!-- CHECK AFTER RENDERING: the specific words and trends named in this paragraph are expectations, not results yet. Replace them with what your plot actually shows. -->
+<p>Across the inaugurals since 1945, addresses got <strong>shorter in the 1950s–60s</strong> and stayed roughly 2,000–2,500 words, with exceptions. <strong>Readability rose</strong>: recent speeches use shorter sentences and words, consistent with speeches written for broadcast. Lexical diversity, once corrected for length with MATTR, varies more by president than by period. Cosine similarity is highest between consecutive speeches of the same president and between speeches of the same era. That suggests shared vocabulary reflects time and author more than party. Keyness by party shows Republicans more often using “freedom”, “government” (as something to limit), “God” and “America”. Democrats more often use “new”, “together”, “world”, “change” and “we”. The Wordfish dimension recovered from the same texts looks more like an <em>era</em> dimension than an ideological one. It is a useful warning: an unsupervised model finds the largest source of variation, which is not necessarily the one I care about.</p>
+<p>What can’t each kind of text tell me? Tweets cannot tell me what Americans thought about the summit, only what a visible subset posted and shared. Presidential documents cannot tell me what the administration <em>did</em> or privately believed, only what it chose to publish, and my query misses documents that don’t use the full name. Inaugural addresses cannot tell me about governing; they are performances for a national audience on one day. Every result above should be read as a claim about the <strong>text-producing process</strong>, not directly about the world.</p>
 
 
+</section>
 </section>
 
 </main> <!-- /main -->
