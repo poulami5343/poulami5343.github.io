@@ -248,7 +248,7 @@ ul.task-list li input[type="checkbox"] {
 
 <section id="introduction" class="level2">
 <h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
-<p>This assignment evaluates government document collection using the GovInfo API. I retrieve Congressional Hearing records, identify Senate Foreign Relations Committee hearings, and examine how structured metadata and downloadable files support reproducible research. I also document the limits of comparing API results with a manual website export.</p>
+<p>This assignment evaluates government document collection using the GovInfo API. I retrieve Congressional Hearing records, identify Senate Foreign Relations Committee hearings, and examine how structured metadata and downloadable files support reproducible research. I compare the API results with a manual GovInfo website export to assess whether the two methods identify the same hearings.</p>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -265,10 +265,64 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="manual-search-and-website-export" class="level2">
 <h2 class="anchored" data-anchor-id="manual-search-and-website-export">1. Manual search and website export</h2>
-<p>The manual component requires searching the <a href="https://www.govinfo.gov/app/search/">GovInfo website</a> for Congressional Hearings associated with the Senate Committee on Foreign Relations, sorting by the same date field used in the API, and exporting the results as JSON. The website export is not yet available unless <code>data/govinfo/search_export.json</code> exists; I do not treat an absent export as a completed comparison.</p>
+<p>The manual component requires searching the <a href="https://www.govinfo.gov/app/search/">GovInfo website</a> for Congressional Hearings associated with the Senate Committee on Foreign Relations, sorting by the same date field used in the API, and exporting the results as JSON. The manual search was restricted to Congressional Hearings mentioning the Committee on Foreign Relations and sorted newest first. The GovInfo JSON export reports 1,213 matching records and includes 1,000 exported results. I compare its first ten package identifiers with the ten records independently selected through API metadata.</p>
 <div class="cell">
-<div class="cell-output cell-output-stdout">
-<pre><code>Manual GovInfo JSON export not yet provided; website-to-API comparison remains pending.</code></pre>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>First ten records from the manual GovInfo export</caption>
+<colgroup>
+<col style="width: 13%">
+<col style="width: 86%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">packageId</th>
+<th style="text-align: left;">title</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg64579</td>
+<td style="text-align: left;">Sabotage in the Baltic Sea, Implications for European Security, and Lessons for the Indo-Pacific</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg63909</td>
+<td style="text-align: left;">Arms Control and Transforming International Security Functions at the State Department</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg63707</td>
+<td style="text-align: left;">A Pathway to European Energy Security</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg64059</td>
+<td style="text-align: left;">Countering Terrorism in North Africa: Opportunities and Challenges</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg63168</td>
+<td style="text-align: left;">Maritime Security in Africa: Assessing Threats to Commercial Diplomacy and National Security Interests</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg62398</td>
+<td style="text-align: left;">Combating the People’s Republic of China’s Illegal, Coercive, Aggressive, and Deceptive Behavior in the Indo-Pacific</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg62961</td>
+<td style="text-align: left;">The Future of U.S. Black Sea Strategy</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg61656</td>
+<td style="text-align: left;">The Status of Democracy and Human Rights in Hong Kong, Five Years After the PRC’s Judicial Takeover</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg61565</td>
+<td style="text-align: left;">NATO Summit 2025: An Assessment of Transatlantic Security Cooperation</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg60820</td>
+<td style="text-align: left;">East Africa &amp; the Horn: At a Turning Point or Breaking Point?</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 </section>
@@ -300,98 +354,209 @@ ul.task-list li input[type="checkbox"] {
 </div>
 <div class="cell">
 <div class="cell-output cell-output-stdout">
-<pre><code>Search records retrieved: 200 </code></pre>
+<pre><code>Search records retrieved: 500 </code></pre>
 </div>
 </div>
 <div class="cell">
 <div class="cell-output cell-output-stdout">
-<pre><code>Candidate summaries inspected: 100 </code></pre>
+<pre><code>Senate hearings in the search results: 466 </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Senate Foreign Relations matches identified: 0 </code></pre>
+<pre><code>Senate hearings checked against MODS: 10 </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>No hearings passed the metadata filter. Inspect the returned committee/chamber metadata and refine the query; do not treat this as ten completed hearings.</code></pre>
+<pre><code>Senate Foreign Relations matches identified: 10 </code></pre>
 </div>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
-<caption>Metadata examples for diagnosing the committee filter</caption>
+<caption>Identified Senate Foreign Relations hearings (up to ten)</caption>
+<colgroup>
+<col style="width: 11%">
+<col style="width: 6%">
+<col style="width: 6%">
+<col style="width: 3%">
+<col style="width: 71%">
+</colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: left;">packageId</th>
-<th style="text-align: left;">chamber</th>
-<th style="text-align: left;">committees</th>
+<th style="text-align: left;">dateIssued</th>
+<th style="text-align: left;">heldDates</th>
+<th style="text-align: left;">pages</th>
+<th style="text-align: left;">title</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">CHRG-119shrg64579</td>
-<td style="text-align: left;">SENATE</td>
-<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2026-04-30</td>
+<td style="text-align: left;">2026-04-30</td>
+<td style="text-align: left;">38</td>
+<td style="text-align: left;">SABOTAGE IN THE BALTIC SEA, IMPLICATIONS FOR EUROPEAN SECURITY, AND LESSONS FOR THE INDO-PACIFIC</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">CHRG-119shrg63909</td>
-<td style="text-align: left;">SENATE</td>
-<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2026-03-24</td>
+<td style="text-align: left;">2026-03-24</td>
+<td style="text-align: left;">38</td>
+<td style="text-align: left;">ARMS CONTROL AND TRANSFORMING INTERNATIONAL SECURITY FUNCTIONS AT THE STATE DEPARTMENT</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">CHRG-119shrg63707</td>
-<td style="text-align: left;">SENATE</td>
-<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2026-02-04</td>
+<td style="text-align: left;">2026-02-04</td>
+<td style="text-align: left;">42</td>
+<td style="text-align: left;">A PATHWAY TO EUROPEAN ENERGY SECURITY</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">CHRG-119shrg64059</td>
-<td style="text-align: left;">SENATE</td>
-<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2026-02-03</td>
+<td style="text-align: left;">2026-02-03</td>
+<td style="text-align: left;">31</td>
+<td style="text-align: left;">COUNTERING TERRORISM IN NORTH AFRICA: OPPORTUNITIES AND CHALLENGES</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">CHRG-119shrg63168</td>
-<td style="text-align: left;">SENATE</td>
-<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2025-12-10</td>
+<td style="text-align: left;">2025-12-10</td>
+<td style="text-align: left;">31</td>
+<td style="text-align: left;">MARITIME SECURITY IN AFRICA: ASSESSING THREATS TO COMMERCIAL DIPLOMACY AND NATIONAL SECURITY INTERESTS</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">CHRG-119shrg62398</td>
-<td style="text-align: left;">SENATE</td>
-<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2025-10-07</td>
+<td style="text-align: left;">2025-10-07</td>
+<td style="text-align: left;">63</td>
+<td style="text-align: left;">COMBATING THE PEOPLE’S REPUBLIC OF CHINA’S ILLEGAL, COERCIVE, AGGRESSIVE, AND DECEPTIVE BEHAVIOR IN THE INDO-PACIFIC</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">CHRG-119shrg62961</td>
-<td style="text-align: left;">SENATE</td>
-<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2025-09-30</td>
+<td style="text-align: left;">2025-09-30</td>
+<td style="text-align: left;">36</td>
+<td style="text-align: left;">THE FUTURE OF U.S. BLACK SEA STRATEGY</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">CHRG-119shrg61656</td>
-<td style="text-align: left;">SENATE</td>
-<td style="text-align: left;">NA</td>
+<td style="text-align: left;">2025-07-22</td>
+<td style="text-align: left;">2025-07-22</td>
+<td style="text-align: left;">58</td>
+<td style="text-align: left;">THE STATUS OF DEMOCRACY AND HUMAN RIGHTS IN HONG KONG, FIVE YEARS AFTER THE PRC’S JUDICIAL TAKEOVER</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg61565</td>
+<td style="text-align: left;">2025-06-18</td>
+<td style="text-align: left;">2025-06-18</td>
+<td style="text-align: left;">53</td>
+<td style="text-align: left;">NATO SUMMIT 2025: AN ASSESSMENT OF TRANSATLANTIC SECURITY COOPERATION</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg60820</td>
+<td style="text-align: left;">2025-05-13</td>
+<td style="text-align: left;">2025-05-13</td>
+<td style="text-align: left;">54</td>
+<td style="text-align: left;">EAST AFRICA &amp; THE HORN: AT A TURNING POINT OR BREAKING POINT?</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p>The candidate search is limited to the first 100 unique packages. If fewer than ten verified Senate Foreign Relations hearings are identified, the search scope and metadata mapping must be expanded before the assignment can be considered complete.</p>
+<p>Each candidate’s committee is confirmed from its MODS record (Senate Foreign Relations is committee code <code>ssfr00</code>), not from a phrase match. The search keeps checking Senate hearings, newest first, until ten are confirmed.</p>
 </section>
 <section id="downloading-hearings-and-recording-results" class="level2">
 <h2 class="anchored" data-anchor-id="downloading-hearings-and-recording-results">3. Downloading hearings and recording results</h2>
-<p>Each PDF request is logged with its package identifier, status, file size, and elapsed time. The API key is supplied from the local environment and is never included in the saved log.</p>
+<p>Each hearing package is retrieved using its ZIP download link, the PDF is extracted locally, and the outcome is logged with its package identifier, status, file size, and elapsed time. The API key is supplied from the local environment and is never included in the saved log.</p>
 <div class="cell">
-<div class="cell-output cell-output-stdout">
-<pre><code>No PDFs were downloaded because no qualifying hearings were identified.</code></pre>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>PDF download log</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;">packageId</th>
+<th style="text-align: left;">status</th>
+<th style="text-align: right;">bytes</th>
+<th style="text-align: right;">seconds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg64579</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">3927775</td>
+<td style="text-align: right;">1.7</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg63909</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">351262</td>
+<td style="text-align: right;">2.0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg63707</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">9278868</td>
+<td style="text-align: right;">1.1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg64059</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">312909</td>
+<td style="text-align: right;">2.5</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg63168</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">314468</td>
+<td style="text-align: right;">1.5</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg62398</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">8175454</td>
+<td style="text-align: right;">1.3</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg62961</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">350926</td>
+<td style="text-align: right;">1.8</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg61656</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">12130717</td>
+<td style="text-align: right;">1.1</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CHRG-119shrg61565</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">440045</td>
+<td style="text-align: right;">1.7</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CHRG-119shrg60820</td>
+<td style="text-align: left;">ok</td>
+<td style="text-align: right;">3954863</td>
+<td style="text-align: right;">2.4</td>
+</tr>
+</tbody>
+</table>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Successful downloads: 0 of 0 </code></pre>
+<pre><code>Successful downloads: 10 of 10 </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Total file size (MB): 0 </code></pre>
+<pre><code>Total file size (MB): 39.24 </code></pre>
 </div>
 </div>
 <section id="comparison-with-the-manual-website-export" class="level3">
 <h3 class="anchored" data-anchor-id="comparison-with-the-manual-website-export">Comparison with the manual website export</h3>
 <div class="cell">
 <div class="cell-output cell-output-stdout">
-<pre><code>Comparison pending: both a valid manual export and qualifying API hearings are required.</code></pre>
+<pre><code>Same order for all ten: Yes </code></pre>
 </div>
 </div>
-<p>Differences, if observed, may reflect the search filters, sorting fields, or the time at which records were retrieved. These explanations remain hypotheses until the website and API queries have been aligned and compared.</p>
+<p>The manual website export and the API retrieval identify the same ten hearings in the same order (10 of 10 matching package identifiers). This agreement supports the reproducibility of the selection for these ten records, although it does not establish agreement across all search results. The website export supplies direct public PDF links, whereas the API package summaries inspected here supplied ZIP links; extracting PDFs from those ZIP packages resolved the download issue.</p>
 </section>
 </section>
 <section id="report-how-usable-are-the-documents" class="level2">
