@@ -1,0 +1,336 @@
+---
+title: "EPPS 6302 · Assignment 4: Web Scraping and Data Collection"
+date: last-modified
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Assignment 4: Web Scraping and Data Collection
+
+**EPPS 6302: Methods of Data Collection and Production**
+
+## Introduction
+
+In this assignment, I explore different methods of collecting data from websites and online databases using R. I begin by checking website scraping permissions and collecting information from Books to Scrape. Next, I extract foreign-exchange reserve data from Wikipedia and compare the process with retrieving data through the World Bank API. Finally, I discuss how these methods could be applied to my own research. The goal is to understand the practical challenges of web scraping and the importance of choosing reliable and appropriate data collection methods.
+
+```{r}
+#| label: setup
+library(rvest)
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(readr)
+library(purrr)
+library(lubridate)
+library(ggplot2)
+dir.create("data/scrape", recursive = TRUE, showWarnings = FALSE)   # data/ is gitignored
+```
+
+## 1. Website Access and Scraping Permissions
+
+```{r}
+#| label: robots
+targets <- c(
+  books    = "https://books.toscrape.com/catalogue/page-1.html",
+  reserves = "https://en.wikipedia.org/wiki/List_of_countries_by_foreign_exchange_reserves",
+  states   = "https://en.wikipedia.org/wiki/List_of_U.S._states_and_territories_by_population")
+permission_check <- sapply(targets, robotstxt::paths_allowed)
+knitr::kable(
+  data.frame(Website = names(permission_check), Allowed = unname(permission_check)),
+  caption = "Scraping permissions reported by robots.txt"
+)
+```
+
+All three paths are allowed by their sites' `robots.txt`. Wikipedia's robots file blocks some crawlers
+and special pages, but not article pages. Its Terms of Use allow reuse of article text under
+CC BY-SA, with attribution.
+
+## 2. Collecting Book Data with rvest
+
+```{r}
+#| label: books
+scrape_books_page <- function(i) {
+  pg <- read_html(sprintf("https://books.toscrape.com/catalogue/page-%d.html", i))
+  Sys.sleep(1)
+  tibble(
+    page   = i,
+    title  = pg |> html_elements("article.product_pod h3 a") |> html_attr("title"),
+    price  = pg |> html_elements("article.product_pod p.price_color") |> html_text2(),
+    rating = pg |> html_elements("article.product_pod p.star-rating") |>
+               html_attr("class") |> str_remove("star-rating ")
+  )
+}
+
+books <- map(1:5, scrape_books_page) |> list_rbind() |>
+  mutate(price_gbp = parse_number(price),
+         rating    = match(rating, c("One", "Two", "Three", "Four", "Five")))
+
+knitr::kable(
+  head(books |> select(title, price_gbp, rating), 6),
+  digits = 2,
+  col.names = c("Book title", "Price (£)", "Star rating"),
+  caption = "Sample of collected book records"
+)
+
+book_summary <- books |>
+  group_by(rating) |>
+  summarise(n = n(), mean_price = mean(price_gbp), .groups = "drop")
+knitr::kable(
+  book_summary, digits = 2,
+  col.names = c("Star rating", "Number of books", "Mean price (£)"),
+  caption = "Book prices by star rating"
+)
+```
+
+Five pages × 20 books = `r nrow(books)` rows, one per book.
+
+## 3. Extracting Foreign-Exchange Reserve Data from Wikipedia
+
+```{r}
+#| label: wiki-read
+wiki_pg <- read_html(targets[["reserves"]])
+tabs <- wiki_pg |> html_elements("table.wikitable")
+table_dimensions <- lapply(tabs, dim)
+
+# Never assume [[1]]: pick the table whose header mentions reserves
+pick <- which(map_lgl(tabs, \(t) any(str_detect(html_text2(html_elements(t, "th")), "reserves"))))[1]
+reserves_raw <- tabs[[pick]] |> html_table(header = FALSE)
+
+```
+
+The table has **three header rows**: the country column, then *Foreign exchange reserves* spanning
+four columns; *Including gold / Excluding gold*; and *US$ million / Change*. `html_table()` can only
+use one row as names, so I name the columns myself and drop the header rows.
+
+```{r}
+#| label: wiki-clean
+clean_num <- function(x) x |>
+  str_remove_all("\\[.*?\\]") |>               # footnote markers [1], [a]
+  str_replace_all("[  ]", "") |>     # thin and non-breaking spaces
+  str_replace_all("−", "-") |>            # Unicode minus
+  parse_number()
+
+reserves <- reserves_raw |>
+  setNames(c("country", "continent", "incl_gold_musd", "incl_gold_change",
+             "excl_gold_musd", "excl_gold_change", "last_reported", "ref")[seq_along(reserves_raw)]) |>
+  mutate(across(everything(), \(x) str_squish(str_remove_all(x, "\\[.*?\\]")))) |>
+  filter(!is.na(suppressWarnings(clean_num(incl_gold_musd)))) |>   # drops the 3 header rows
+  filter(!str_detect(country, regex("^(total|world)", ignore_case = TRUE))) |>
+  mutate(
+    incl_gold_musd   = clean_num(incl_gold_musd),
+    excl_gold_musd   = suppressWarnings(clean_num(excl_gold_musd)),
+    incl_gold_change = suppressWarnings(clean_num(incl_gold_change)),   # "Increase" -> NA
+    excl_gold_change = suppressWarnings(clean_num(excl_gold_change)),
+    date_text        = last_reported,
+    last_reported    = suppressWarnings(dmy(str_to_title(last_reported)))
+  ) |>
+  select(-any_of("ref"))
+
+knitr::kable(
+  head(reserves |> select(country, continent, incl_gold_musd, last_reported), 8),
+  col.names = c("Country", "Continent", "Reserves incl. gold (US$ million)", "Last reported"),
+  caption = "Selected observations from the cleaned Wikipedia table"
+)
+
+invalid_dates <- reserves |> filter(is.na(last_reported)) |> select(country, date_text)
+if (nrow(invalid_dates) > 0) {
+  knitr::kable(invalid_dates, col.names = c("Country", "Unparseable date"),
+               caption = "Dates requiring manual verification")
+}
+
+write_csv(reserves, paste0("data/scrape/reserves_wiki_", Sys.Date(), ".csv"))
+```
+
+**Cleaning the date.** The *Last reported* column is free text typed by editors, in mixed case
+("1 may 2026", "12 JUN 2026"), with zero-padded days and at least one impossible date ("31 Apr 2024").
+I normalise case and parse day-month-year. The rows that still fail are listed above and set to
+missing rather than guessed. The dates also show that the table **has no common reference date**:
+each country is reported as of its own last update, from
+`r format(min(reserves$last_reported, na.rm = TRUE))` to `r format(max(reserves$last_reported, na.rm = TRUE))`.
+
+### Adapting the Method to U.S. State Population Data
+
+```{r}
+#| label: wiki-states
+st_tabs <- read_html(targets[["states"]]) |> html_elements("table.wikitable") |> html_table()
+state_table_dimensions <- lapply(st_tabs, dim)
+
+# The main table is the first one that lists most of the 50 states
+has_states <- map_int(st_tabs, \(t) sum(state.name %in% unlist(t)))
+states_raw <- st_tabs[[which(has_states >= 45)[1]]]
+```
+
+```{r}
+#| label: states-clean
+names(states_raw) <- make.unique(janitor::make_clean_names(names(states_raw)))
+name_col <- names(states_raw)[map_int(states_raw, \(x) sum(x %in% state.name)) |> which.max()]
+pop_cols <- names(states_raw)[str_detect(names(states_raw), "population|census|estimate")]
+
+states <- states_raw |>
+  mutate(across(everything(), \(x) str_squish(str_remove_all(as.character(x), "\\[.*?\\]")))) |>
+  rename(state = all_of(name_col)) |>
+  filter(state %in% c(state.name, "District of Columbia")) |>        # drops totals, regions, territories
+  mutate(across(all_of(setdiff(pop_cols, name_col)), clean_num))
+
+population_preview <- states |> select(state, any_of(pop_cols)) |> head(6)
+# Preserve the original source headers for reproducibility while presenting readable labels.
+if (ncol(population_preview) >= 3) {
+  names(population_preview)[2:3] <- c("Population estimate", "2020 census population")
+}
+knitr::kable(population_preview, digits = 0,
+             caption = "Sample of U.S. state population data")
+```
+
+**Challenges in adapting the scraping code.** The population table required changes to the table selection, column identification, and cleaning procedures:
+
+1. **Which table.** `tabs[[1]]` is a different table on each page, so the target has to be found by
+   content (here, the table containing most state names).
+2. **Column names.** The script's `filter(country_or_region …)` assumes a column the reserves page
+   itself no longer has. The current header is *Country (as recognized by the UN)*. On the states
+   page the names are long census labels with footnote markers. Any code that refers to a column by
+   name breaks when an editor renames a header.
+3. **Header shape.** The reserves table has three header rows and the states table has its own
+   multi-row layout, so the "drop the header rows" step is different for each.
+4. **Rows to drop.** The states table mixes states with regions, territories and national totals;
+   the reserves table currently has no total row. Each page needs its own filter, and the filter is a
+   decision about what the unit of analysis is.
+
+Although the revised code executed successfully, selecting the wrong table or misidentifying a column could produce misleading results without generating an error. I therefore checked table dimensions, column names, and sample records during data cleaning.
+
+## 4. Retrieving Data Through the World Bank API
+
+```{r}
+#| label: wdi
+library(WDI)
+wb <- WDI(indicator = c(reserves = "FI.RES.TOTL.CD"), start = 2018, end = 2025, extra = TRUE)
+
+wb_latest <- wb |>
+  filter(region != "Aggregates", !is.na(reserves)) |>
+  group_by(iso3c) |> slice_max(year, n = 1) |> ungroup() |>
+  transmute(iso3c, wb_country = country, wb_year = year, wb_musd = reserves / 1e6)
+
+knitr::kable(
+  count(wb_latest, wb_year),
+  col.names = c("Latest available year", "Number of economies"),
+  caption = "Distribution of latest available World Bank observations"
+)
+```
+
+```{r}
+#| label: compare
+reserves_iso <- reserves |>
+  mutate(iso3c = countrycode::countrycode(country, "country.name", "iso3c", warn = FALSE))
+
+# Join only valid ISO3 codes. Missing codes must not match one another.
+# Keep unmapped source names visible as a separate data-quality check.
+unmapped_wiki <- reserves_iso |>
+  filter(is.na(iso3c)) |>
+  distinct(country)
+unmapped_wb <- wb_latest |>
+  filter(is.na(iso3c)) |>
+  distinct(wb_country)
+
+cmp <- reserves_iso |>
+  filter(!is.na(iso3c)) |>
+  select(country, iso3c, wiki_musd = incl_gold_musd, wiki_date = last_reported) |>
+  full_join(
+    wb_latest |> filter(!is.na(iso3c)),
+    by = "iso3c"
+  ) |>
+  mutate(
+    ratio = if_else(!is.na(wb_musd) & wb_musd > 0,
+                    wiki_musd / wb_musd, NA_real_),
+    pct_diff = if_else(!is.na(wb_musd) & wb_musd > 0,
+                       100 * (wiki_musd - wb_musd) / wb_musd, NA_real_)
+  )
+
+coverage <- tibble(
+  Source = c("Wikipedia only", "World Bank only", "Both sources"),
+  Economies = c(
+    sum(is.na(cmp$wb_musd) & !is.na(cmp$wiki_musd)),
+    sum(is.na(cmp$wiki_musd) & !is.na(cmp$wb_musd)),
+    sum(!is.na(cmp$wiki_musd) & !is.na(cmp$wb_musd))
+  )
+)
+knitr::kable(coverage, caption = "Coverage of the two reserve datasets")
+
+# Missing ISO codes are excluded from the join, not silently paired.
+if (nrow(unmapped_wiki) + nrow(unmapped_wb) > 0) {
+  unmapped_summary <- tibble(
+    Source = c("Wikipedia", "World Bank"),
+    `Unmatched names without ISO3 code` = c(nrow(unmapped_wiki), nrow(unmapped_wb))
+  )
+  print(knitr::kable(unmapped_summary,
+                     caption = "Names excluded from the comparison because ISO3 mapping failed"))
+}
+
+
+largest_differences <- cmp |>
+  filter(is.finite(pct_diff)) |>
+  arrange(desc(abs(pct_diff))) |>
+  select(country, wiki_date, wiki_musd, wb_year, wb_musd, pct_diff) |>
+  head(15)
+knitr::kable(
+  largest_differences, digits = 1, format.args = list(big.mark = ",", scientific = FALSE),
+  col.names = c("Country", "Wikipedia date", "Wikipedia (US$ million)",
+                "World Bank year", "World Bank (US$ million)", "Difference (%)"),
+  caption = "Largest percentage differences between the two sources"
+)
+```
+
+```{r}
+#| label: fig-compare
+#| fig-cap: "Reserves including gold: Wikipedia vs. World Bank (log scales)"
+cmp |> filter(is.finite(ratio), wiki_musd > 0, wb_musd > 0) |>
+  ggplot(aes(wb_musd, wiki_musd)) +
+  geom_abline(linetype = 2, colour = "grey50") +
+  geom_point(alpha = .6) +
+  scale_x_log10(labels = scales::comma) + scale_y_log10(labels = scales::comma) +
+  labs(x = "World Bank FI.RES.TOTL.CD, latest year (US$ million)",
+       y = "Wikipedia, last reported (US$ million)") +
+  theme_minimal()
+```
+
+**Interpreting differences between sources.** The two sources report **different vintages**. Wikipedia gives each country's
+latest central-bank or IMF release, mostly from 2026 but some much older. The World Bank gives an
+annual, end-of-year figure, and its latest complete year is
+`r names(which.max(table(wb_latest$wb_year)))` for most countries. Differences in reporting periods, gold valuation, exchange rates, and statistical definitions may contribute to discrepancies, but these explanations require verification for individual countries.
+Other gaps come from coverage. The coverage table compares economies with valid ISO3 country codes. Names that `countrycode` cannot map are counted separately and excluded from the join rather than incorrectly matched to one another. This is a limitation of starting with free-text country names. A few countries have rows that may define
+reserves differently, for instance including or excluding gold or SDRs. Wikipedia compiles figures from multiple underlying sources, whereas the World Bank provides a documented indicator code and a standardized retrieval interface. Extremely large differences, especially values that look implausibly small (such as those previously retrieved for North Macedonia and Mozambique), should be checked against the original Wikipedia cells and World Bank indicator before drawing substantive conclusions. These figures are not independently validated here.
+
+**Choosing between scraping and APIs.** Web scraping can be appropriate when the required information is publicly accessible, collection complies with applicable site policies, and no suitable structured data source exists. When an official API provides the required data and metadata, it is generally preferable because it supports consistent definitions and reproducible retrieval.
+
+## 5. Research Data Collection Plan
+
+**Project.** *Media framing of immigration enforcement across U.S. news outlets*: a corpus of news
+articles about ICE and immigration enforcement, 2017–2026, from outlets across the ideological spectrum.
+
+**a. Source.** Full-text articles from about eight national outlets (e.g., Fox News, Breitbart,
+WSJ, AP, NYT, Washington Post, CNN, NPR), chosen to span audience ideology measures. The
+outlets' own websites are the original record. Aggregators like Google News give only headlines
+and snippets and rank them by an undisclosed algorithm.
+
+**b. robots.txt and Terms of Service.** I'll check `robotstxt::paths_allowed()` for each
+outlet's article and section paths, and read each ToS. Several major outlets forbid automated
+collection in their terms, or block crawlers in `robots.txt`, even where articles are public. Those
+outlets are excluded from scraping and collected only through a licensed route.
+
+**c. Is there an API?** Yes, partly. The NYT Article Search API and the Guardian Open Platform give
+metadata and some text under an API key. I would also check the university library's available news databases and confirm whether their licenses permit text mining before using them.
+**Plan:** APIs and licensed databases first. Scraping only for outlets whose `robots.txt` and ToS
+allow it and that no licensed database covers. I'd record that justification for each outlet.
+
+**d. Volume, rate limits, caching.** A preliminary planning estimate is approximately 15,000 articles: keyword search
+("ICE", "deportation", "immigration enforcement", "border patrol") × 8 outlets × 10 years. Where automated access is permitted, I would follow each provider's published rate limits and identify the research purpose when required. Each
+permitted raw HTML page would be cached to `data/raw/` on first fetch, keyed by URL hash, so nothing is downloaded
+twice. A log records the URL, time, HTTP status and parser version. Raw files stay off GitHub, and
+only derived features (counts, DFMs) are shared.
+
+**e. Detecting changes in website structure.** Article page templates change: new CSS classes, paywall
+overlays, JavaScript-rendered bodies. When they do, the parser returns empty or partial text, often
+without an error. Checks: (1) after each batch, compare the share of empty bodies and the median
+word count per outlet against the previous batch, and stop if either moves more than 20%;
+(2) hand-read a random 20 articles per outlet each month; (3) pin the selector set per outlet and
+date, so a change shows up as a new parser version in the log instead of silently altering the corpus.

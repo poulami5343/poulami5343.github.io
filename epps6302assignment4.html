@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="dcterms.date" content="2026-11-30">
+<meta name="dcterms.date" content="2026-12-01">
 
 <title>EPPS 6302 · Assignment 4: Web Scraping and Data Collection – Poulami Sarker</title>
 <style>
@@ -238,7 +238,7 @@ ul.task-list li input[type="checkbox"] {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">November 30, 2026</p>
+      <p class="date">December 1, 2026</p>
     </div>
   </div>
   
@@ -589,7 +589,7 @@ ul.task-list li input[type="checkbox"] {
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Wikipedia only</td>
-<td style="text-align: right;">23</td>
+<td style="text-align: right;">22</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">World Bank only</td>
@@ -601,6 +601,16 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 </tbody>
 </table>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+
+Table: Names excluded from the comparison because ISO3 mapping failed
+
+|Source     | Unmatched names without ISO3 code|
+|:----------|---------------------------------:|
+|Wikipedia  |                                 1|
+|World Bank |                                 0|</code></pre>
 </div>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
@@ -762,7 +772,7 @@ Figure&nbsp;1: Reserves including gold: Wikipedia vs.&nbsp;World Bank (log scale
 </div>
 </div>
 </div>
-<p><strong>Interpreting differences between sources.</strong> The two sources report <strong>different vintages</strong>. Wikipedia gives each country’s latest central-bank or IMF release, mostly from 2026 but some much older. The World Bank gives an annual, end-of-year figure, and its latest complete year is 2025 for most countries. Differences in reporting periods, gold valuation, exchange rates, and statistical definitions may contribute to discrepancies, but these explanations require verification for individual countries. Other gaps come from coverage. The coverage table shows the number of economies represented in only one of the two datasets. Some mismatches come from names that <code>countrycode</code> could not map, which is a cost of joining on free-text names rather than codes. A few countries have rows that may define reserves differently, for instance including or excluding gold or SDRs. Wikipedia compiles figures from multiple underlying sources, whereas the World Bank provides a documented indicator code and a standardized retrieval interface. Extremely large differences should be checked against the original source values before drawing substantive conclusions.</p>
+<p><strong>Interpreting differences between sources.</strong> The two sources report <strong>different vintages</strong>. Wikipedia gives each country’s latest central-bank or IMF release, mostly from 2026 but some much older. The World Bank gives an annual, end-of-year figure, and its latest complete year is 2025 for most countries. Differences in reporting periods, gold valuation, exchange rates, and statistical definitions may contribute to discrepancies, but these explanations require verification for individual countries. Other gaps come from coverage. The coverage table compares economies with valid ISO3 country codes. Names that <code>countrycode</code> cannot map are counted separately and excluded from the join rather than incorrectly matched to one another. This is a limitation of starting with free-text country names. A few countries have rows that may define reserves differently, for instance including or excluding gold or SDRs. Wikipedia compiles figures from multiple underlying sources, whereas the World Bank provides a documented indicator code and a standardized retrieval interface. Extremely large differences, especially values that look implausibly small (such as those previously retrieved for North Macedonia and Mozambique), should be checked against the original Wikipedia cells and World Bank indicator before drawing substantive conclusions. These figures are not independently validated here.</p>
 <p><strong>Choosing between scraping and APIs.</strong> Web scraping can be appropriate when the required information is publicly accessible, collection complies with applicable site policies, and no suitable structured data source exists. When an official API provides the required data and metadata, it is generally preferable because it supports consistent definitions and reproducible retrieval.</p>
 </section>
 <section id="research-data-collection-plan" class="level2">
