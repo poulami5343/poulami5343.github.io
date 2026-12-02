@@ -146,42 +146,53 @@ kable(fmt(top10),    caption = "Ten Texas counties with the highest poverty rate
 kable(fmt(bottom10), caption = "Ten Texas counties with the lowest poverty rate")
 ```
 
+
 ## Uncertainty check
 
-Two estimates whose 90% confidence intervals overlap cannot be confidently ranked against each other.
-Here I count every overlapping pair inside each table, and name the adjacent pair at the top.
+To examine uncertainty in the county poverty rankings, I compared the 90% confidence intervals for every pair of counties in the highest- and lowest-poverty groups. Overlapping intervals suggest that differences between estimates should be interpreted cautiously, although overlap alone is not a formal statistical test.
 
 ```{r}
 #| label: overlap
+#| echo: false
+#| results: hide
+
 overlaps <- function(d) {
-  p <- expand_grid(a = seq_len(nrow(d)), b = seq_len(nrow(d))) |> filter(a < b)
-  p |> mutate(A = d$NAME[a], B = d$NAME[b],
-              overlap = d$pov_lo[a] <= d$pov_hi[b] & d$pov_lo[b] <= d$pov_hi[a])
+  p <- tidyr::expand_grid(
+    a = seq_len(nrow(d)),
+    b = seq_len(nrow(d))
+  ) |>
+    dplyr::filter(a < b)
+
+  p |>
+    dplyr::mutate(
+      A = d$NAME[a],
+      B = d$NAME[b],
+      overlap = d$pov_lo[a] <= d$pov_hi[b] &
+                d$pov_lo[b] <= d$pov_hi[a]
+    )
 }
+
 ov_top <- overlaps(top10)
 ov_bot <- overlaps(bottom10)
 
-c(top10_pairs_overlapping    = sum(ov_top$overlap), of = nrow(ov_top),
-  bottom10_pairs_overlapping = sum(ov_bot$overlap), of = nrow(ov_bot))
+ex <- ov_top |>
+  dplyr::filter(a == 1, b == 2) |>
+  dplyr::slice_head(n = 1)
 
-# Can #1 be distinguished from #10?
-ov_top |> filter(a == 1, b == 10)
+r1 <- top10[ex$a, ]
+r2 <- top10[ex$b, ]
+
+pct <- function(x) scales::percent(x, accuracy = 0.1)
 ```
 
-```{r}
-#| label: example-pair
-#| echo: false
-ex <- ov_top |> filter(overlap) |> slice_min(a + b, n = 1, with_ties = FALSE)
-r1 <- top10 |> filter(NAME == ex$A); r2 <- top10 |> filter(NAME == ex$B)
-pct <- function(x) scales::percent(x, 0.1)
-```
+Of the **`r nrow(ov_top)` possible county pairs** in the highest-poverty group, **`r sum(ov_top$overlap)` have overlapping confidence intervals**. In the lowest-poverty group, **`r sum(ov_bot$overlap)` of `r nrow(ov_bot)` pairs overlap**.
 
-**Example.** `r ex$A` County (`r pct(r1$pov_rate)`, 90% CI `r pct(r1$pov_lo)`–`r pct(r1$pov_hi)`)
-and `r ex$B` County (`r pct(r2$pov_rate)`, 90% CI `r pct(r2$pov_lo)`–`r pct(r2$pov_hi)`) have
-overlapping intervals. The ACS cannot tell us which of the two really has the higher poverty rate,
-so their order in the table — and the "rank" of most counties in it — is not a finding.
-Of the `r nrow(ov_top)` pairs in the top-ten table, `r sum(ov_top$overlap)` overlap. The table is
-better read as "a group of counties with high poverty" than as a ranking.
+**Example.** `r ex$A` has an estimated poverty rate of `r pct(r1$pov_rate)` (90% CI: `r pct(r1$pov_lo)`–`r pct(r1$pov_hi)`), while `r ex$B` has an estimated poverty rate of `r pct(r2$pov_rate)` (90% CI: `r pct(r2$pov_lo)`–`r pct(r2$pov_hi)`).
+
+These confidence intervals overlap substantially. Although the first county has a higher estimated poverty rate, the observed difference should not be treated as definitive without a formal statistical comparison.
+
+Overall, the results suggest that the top-ten table is more useful for identifying **counties with relatively high poverty** than for establishing a precise ranking.
+
 
 ## Save the tidy data
 
