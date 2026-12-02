@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="dcterms.date" content="2026-11-30">
+<meta name="dcterms.date" content="2026-12-01">
 
 <title>EPPS 6302 · Assignment 2: Google Trends, two ways – Poulami Sarker</title>
 <style>
@@ -186,7 +186,7 @@ ul.task-list li input[type="checkbox"] {
     </a>
     <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-menu-reflections">    
         <li>
-    <a class="dropdown-item" href="./weekly_reflections_epps6323.qmd">
+    <a class="dropdown-item" href="./weekly_reflections_epps6323.html">
  <span class="dropdown-text">Weekly Reflections</span></a>
   </li>  
     </ul>
@@ -217,9 +217,10 @@ ul.task-list li input[type="checkbox"] {
   </ul></li>
   <li><a href="#a.3-automated-retrieval-using-gtrendsr" id="toc-a.3-automated-retrieval-using-gtrendsr" class="nav-link" data-scroll-target="#a.3-automated-retrieval-using-gtrendsr">A.3 Automated retrieval using <code>gtrendsR</code></a>
   <ul class="collapse">
+  <li><a href="#summary-of-the-successful-automated-query" id="toc-summary-of-the-successful-automated-query" class="nav-link" data-scroll-target="#summary-of-the-successful-automated-query">Summary of the successful automated query</a></li>
   <li><a href="#harris-versus-kamala-harris" id="toc-harris-versus-kamala-harris" class="nav-link" data-scroll-target="#harris-versus-kamala-harris">Harris versus Kamala Harris</a></li>
   </ul></li>
-  <li><a href="#a.4-website-versus-r-same-query-comparison" id="toc-a.4-website-versus-r-same-query-comparison" class="nav-link" data-scroll-target="#a.4-website-versus-r-same-query-comparison">A.4 Website versus R: same-query comparison</a>
+  <li><a href="#a.4-website-versus-r-overlapping-term-comparison" id="toc-a.4-website-versus-r-overlapping-term-comparison" class="nav-link" data-scroll-target="#a.4-website-versus-r-overlapping-term-comparison">A.4 Website versus R: overlapping-term comparison</a>
   <ul class="collapse">
   <li><a href="#repeatability-test" id="toc-repeatability-test" class="nav-link" data-scroll-target="#repeatability-test">Repeatability test</a></li>
   </ul></li>
@@ -245,7 +246,7 @@ ul.task-list li input[type="checkbox"] {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">November 30, 2026</p>
+      <p class="date">December 1, 2026</p>
     </div>
   </div>
   
@@ -267,7 +268,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="query-parameters-datasheet" class="level2">
 <h2 class="anchored" data-anchor-id="query-parameters-datasheet">Query parameters (datasheet)</h2>
-<p>The website CSVs were downloaded on November 30, 2026 (Central Time). The exact download times were not recorded. All four used United States, all categories, and web search.</p>
+<p>The website CSVs were recorded as downloaded around November 30–December 1, 2026 (Central Time); exact download timestamps were not recorded. All four queries used the United States, all categories, and web search. The <code>web_90d.csv</code> series includes December 1, 2026, so its precise download date cannot be verified from the current notes.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -294,7 +295,7 @@ ul.task-list li input[type="checkbox"] {
 <td><code>web_90d.csv</code></td>
 <td>Trump, Kamala Harris, Election</td>
 <td>Past 90 days</td>
-<td>November 30, 2026</td>
+<td>Exact date unverified (data through Dec.&nbsp;1)</td>
 </tr>
 <tr class="odd">
 <td><code>web_drop.csv</code></td>
@@ -419,7 +420,7 @@ Figure&nbsp;1: Google Trends website download: three terms, past five years, Uni
 </section>
 <section id="a.3-automated-retrieval-using-gtrendsr" class="level2">
 <h2 class="anchored" data-anchor-id="a.3-automated-retrieval-using-gtrendsr">A.3 Automated retrieval using <code>gtrendsR</code></h2>
-<p>The course’s <code>gtrendsR</code> script attempts automated queries for Trump/Harris/election and for <em>tariff</em> across time periods and countries. During this run, Google Trends returned <strong>HTTP 429 (Too Many Requests)</strong>. This is a limitation of automated access, not evidence about search interest.</p>
+<p>The course’s <code>gtrendsR</code> script includes automated queries for Trump/Harris/election and <em>tariff</em> across time periods and countries. <strong>Five automated query results were successfully cached</strong>, including the three-term U.S. five-year query. Other requests encountered <strong>HTTP 429 (Too Many Requests)</strong>. Rate limiting is a limitation of automated access, not evidence about search interest.</p>
 <p>To preserve reproducibility without repeatedly hitting the rate limit, the following code <strong>reads only previously cached R results if available</strong>. It makes no live API requests during rendering.</p>
 <div class="cell">
 <div class="cell-output-display">
@@ -457,11 +458,11 @@ Figure&nbsp;1: Google Trends website download: three terms, past five years, Uni
 </tr>
 <tr class="odd">
 <td style="text-align: left;">repeat_run1</td>
-<td style="text-align: left;">FALSE</td>
+<td style="text-align: left;">TRUE</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">repeat_run2</td>
-<td style="text-align: left;">FALSE</td>
+<td style="text-align: left;">TRUE</td>
 </tr>
 </tbody>
 </table>
@@ -548,25 +549,149 @@ Names of cached multi-output object:
 [7] "related_queries"    </code></pre>
 </div>
 </div>
+<section id="summary-of-the-successful-automated-query" class="level3">
+<h3 class="anchored" data-anchor-id="summary-of-the-successful-automated-query">Summary of the successful automated query</h3>
+<p>The cached <code>gtrendsR</code> query contains <em>Trump</em>, <em>Harris</em>, and <em>election</em> (not <em>Kamala Harris</em>) for the United States, web search, category 0, and <code>today+5-y</code>. It contains 262 weekly observations per term (786 keyword-week observations in total). The following summary is calculated directly from the cached file, not manually entered.</p>
+<div class="cell">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 17%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 18%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">keyword</th>
+<th style="text-align: right;">observations</th>
+<th style="text-align: left;">first_date</th>
+<th style="text-align: left;">last_date</th>
+<th style="text-align: right;">minimum</th>
+<th style="text-align: right;">maximum</th>
+<th style="text-align: right;">mean_interest</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Harris</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: left;">2021-11-28</td>
+<td style="text-align: left;">2026-11-29</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">1.20</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Trump</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: left;">2021-11-28</td>
+<td style="text-align: left;">2026-11-29</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">3.16</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">election</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: left;">2021-11-28</td>
+<td style="text-align: left;">2026-11-29</td>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">1.60</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>The value <code>&lt;1</code> is approximated as 0.5 for summary calculations; it is not an exact reported value. Within this query, the mean indices were 1.20 for Harris, 3.16 for Trump, and 1.60 for election in the checked cache. These indices are <strong>not search counts</strong>.</p>
 <p>The website’s <strong>Interest over time</strong> CSV contains a time series only. When <code>gtrendsR</code> successfully returns a multi-output object, it may also include geographic and related-query data. Those outputs are not available from the four time-series CSVs alone.</p>
+</section>
 <section id="harris-versus-kamala-harris" class="level3">
 <h3 class="anchored" data-anchor-id="harris-versus-kamala-harris">Harris versus Kamala Harris</h3>
-<p>The course script distinguishes the broad search term <em>Harris</em> from <em>Kamala Harris</em>. They are different operationalizations: <em>Harris</em> can refer to unrelated people, places, and organizations. A numerical comparison requires data for both terms; it is <strong>not valid</strong> to substitute the downloaded <em>Kamala Harris</em> series for the uncollected <em>Harris</em> series.</p>
+<p>The course script distinguishes the broad term <em>Harris</em> from <em>Kamala Harris</em>. Using the existing automated <em>Harris</em> series and the website <em>Kamala Harris</em> series, I matched weekly observations by date. This is an <strong>exploratory comparison</strong>, not a controlled same-query comparison: the third term differs across the source queries, so the two normalized indices do not establish relative search volumes. Values reported as <code>&lt;1</code> are treated as 0.5 for these calculations.</p>
 <div class="cell">
-<div class="cell-output cell-output-stdout">
-<pre><code>Harris-versus-Kamala-Harris numerical comparison unavailable: required automated pull(s) were blocked or not cached.</code></pre>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 18%">
+<col style="width: 11%">
+<col style="width: 15%">
+<col style="width: 24%">
+<col style="width: 17%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">observations</th>
+<th style="text-align: right;">mean_kamala_harris</th>
+<th style="text-align: right;">mean_harris</th>
+<th style="text-align: right;">mean_difference</th>
+<th style="text-align: right;">mean_absolute_difference</th>
+<th style="text-align: right;">identical_percent</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">262</td>
+<td style="text-align: right;">0.6</td>
+<td style="text-align: right;">1.2</td>
+<td style="text-align: right;">-0.6</td>
+<td style="text-align: right;">0.6</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
+<p>In the available files, <strong>262 weeks</strong> matched. The mean index was <strong>0.60 for Kamala Harris</strong> and <strong>1.20 for Harris</strong>; the mean difference (Kamala Harris minus Harris) was <strong>−0.60</strong>, the mean absolute difference was <strong>0.60</strong>, and <strong>0%</strong> of weekly observations were identical. The broader term may capture unrelated searches, but different query normalization means these results cannot be interpreted as a two-to-one difference in actual search activity.</p>
 </section>
 </section>
-<section id="a.4-website-versus-r-same-query-comparison" class="level2">
-<h2 class="anchored" data-anchor-id="a.4-website-versus-r-same-query-comparison">A.4 Website versus R: same-query comparison</h2>
-<p>A valid numerical comparison requires <strong>both</strong> a website download and a successful <code>gtrendsR</code> pull for the <strong>same terms, geography, time window, and search type</strong>. Without the matching automated pull, correlation, mean absolute difference, and percentage of identical values <strong>cannot be calculated</strong>.</p>
+<section id="a.4-website-versus-r-overlapping-term-comparison" class="level2">
+<h2 class="anchored" data-anchor-id="a.4-website-versus-r-overlapping-term-comparison">A.4 Website versus R: overlapping-term comparison</h2>
+<p>The website CSV searched <em>Trump</em>, <em>Kamala Harris</em>, and <em>Election</em>, whereas the cached automated query searched <em>Trump</em>, <em>Harris</em>, and <em>election</em>. Therefore, the full queries are <strong>not identical</strong>. The two shared terms, Trump and Election, can nevertheless be compared descriptively by matching keyword and week. This is <strong>not a controlled comparison of collection methods</strong>, because the third term differs and Google Trends normalization can depend on the query terms.</p>
 <div class="cell">
-<div class="cell-output cell-output-stdout">
-<pre><code>Numerical website-versus-R comparison unavailable because the matching gtrendsR request returned HTTP 429 and no cached result was available.</code></pre>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 16%">
+<col style="width: 19%">
+<col style="width: 30%">
+<col style="width: 22%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">keyword</th>
+<th style="text-align: right;">observations</th>
+<th style="text-align: right;">mean_difference</th>
+<th style="text-align: right;">mean_absolute_difference</th>
+<th style="text-align: right;">percent_identical</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">election</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">trump</td>
+<td style="text-align: right;">262</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
+<p>For the available saved datasets, <strong>all 262 weekly observations for Trump and all 262 for Election matched exactly</strong> (524 matched observations in total). Each term had a mean difference of 0, a mean absolute difference of 0, and 100% identical values. This result applies only to the files compared. Because the third search term differed, and the provenance of the two pulls has not been independently established, it does not show that the website and <code>gtrendsR</code> always return identical data or isolate an effect of collection method. The exploratory <em>Harris</em> versus <em>Kamala Harris</em> numerical comparison is reported above.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -605,12 +730,21 @@ Names of cached multi-output object:
 </table>
 <section id="repeatability-test" class="level3">
 <h3 class="anchored" data-anchor-id="repeatability-test">Repeatability test</h3>
-<p>The original script attempted the same <code>gtrendsR</code> query twice, several minutes apart, to evaluate sampling variation. We report results only if <strong>both</strong> cached pulls exist.</p>
+<p>To test whether the same automated query produces identical values across requests, I prepared <code>run_repeatability.R</code>, which makes <strong>two independent requests three minutes apart</strong>, with the same three keywords (Trump, Harris, election), United States geography, web search, category 0, and a <strong>fixed historical window (November 28, 2021–November 29, 2026)</strong>. The fixed window prevents a moving five-year window from confounding the comparison. Both successful responses are saved separately with UTC collection timestamps. The following analysis uses the cached files only; rendering does not make network requests.</p>
 <div class="cell">
 <div class="cell-output cell-output-stdout">
-<pre><code>Repeatability test not completed: one or both automated queries were unavailable.</code></pre>
+<pre><code>
+
+|keyword  | observations| percent_identical| mean_absolute_difference| max_absolute_difference|
+|:--------|------------:|-----------------:|------------------------:|-----------------------:|
+|Harris   |          262|             100.0|                        0|                       0|
+|Trump    |          262|              99.6|                        0|                       1|
+|election |          262|             100.0|                        0|                       0|
+
+First request (UTC): 2026-12-02 02:27:10 UTC; second request (UTC): 2026-12-02 02:30:11 UTC</code></pre>
 </div>
 </div>
+<p><strong>Repeatability findings.</strong> The two independent automated requests produced highly consistent results. Of 786 matched weekly observations, 785 (99.87%) were identical. All Harris and Election observations matched exactly, while one Trump observation differed by one index point. This suggests that the automated Google Trends data were highly repeatable over this three-minute interval, although small differences can occur between requests with identical parameters.</p>
 </section>
 </section>
 <section id="my-own-term-immigration" class="level2">
@@ -648,7 +782,7 @@ Names of cached multi-output object:
 </section>
 <section id="limitations-and-disclosure" class="level2">
 <h2 class="anchored" data-anchor-id="limitations-and-disclosure">Limitations and disclosure</h2>
-<p>This report uses the four manually downloaded Google Trends CSVs and any valid, locally cached <code>gtrendsR</code> results. Live automated queries were <strong>not rerun during rendering</strong> after HTTP 429 failures. Unavailable comparisons are labeled as such rather than replaced with invented statistics.</p>
+<p>This report uses the four manually downloaded Google Trends CSVs and locally cached <code>gtrendsR</code> results. The overlapping-term website/R comparison is descriptive because the third keyword differs. The Harris-versus-Kamala-Harris numerical comparison uses different query contexts and is therefore exploratory; the two-pull repeatability test is reported only when both independently collected cache files are present. Live automated queries were <strong>not rerun during rendering</strong> after HTTP 429 failures. Unavailable comparisons are labeled as such rather than replaced with invented statistics.</p>
 <p>AI assistance was used to help draft and debug R/Quarto code and prose. The data sources, queries, and outputs should be independently checked before submission.</p>
 
 
