@@ -1,0 +1,529 @@
+---
+title: "EPPS 6302 · Assignment 8: Record Linkage"
+author: "Poulami Sarker"
+format:
+  html:
+    toc: true
+    toc-location: body
+    code-fold: true
+    code-tools: true
+execute:
+  warning: false
+  message: false
+---
+
+# Assignment 8: Record Linkage
+
+**Poulami Sarker**
+
+EPPS 6302 | Fall 2026
+
+---
+
+## Overview
+
+This assignment examines deterministic and probabilistic record linkage using simulated Teacher Retirement System (TRS) and Texas Education Agency (TEA) administrative records. The analysis evaluates linkage accuracy, data corruption, blocking strategies, field weights, and classification thresholds.
+
+---
+
+## 0. Setup
+
+The workshop was run successfully in a separate Assignment8 project with seed 42. The required packages were installed and `data/` was excluded through `.gitignore`. The analysis below reuses the workshop's simulation and deterministic functions without printing raw records.
+
+```{r}
+library(tidyverse)
+library(stringdist)
+library(logger)
+```
+
+```{r}
+set.seed(42)
+
+# Create Texas Government Employee Data (TRS - Teacher Retirement System)
+create_trs_data <- function(n = 500) {
+  
+  first_names <- c("John", "Maria", "Robert", "Jennifer", "Michael", "Sarah",
+                   "David", "Patricia", "James", "Linda", "Daniel", "Barbara")
+  last_names <- c("Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia",
+                  "Miller", "Davis", "Rodriguez", "Martinez", "Hernandez", "Lopez")
+  
+  trs <- tibble(
+    record_id = paste0("TRS_", 1:n),
+    first_name = sample(first_names, n, replace = TRUE),
+    last_name = sample(last_names, n, replace = TRUE),
+    dob = sample(seq(as.Date("1950-01-01"), as.Date("1985-12-31"), by = "day"), n),
+    years_service = sample(5:40, n, replace = TRUE),
+    salary_group = sample(c("Elementary", "Secondary", "Administration"), n, replace = TRUE),
+    retirement_date = NA_Date_
+  ) %>%
+    mutate(
+      # Some retirements for older employees
+      retirement_date = case_when(
+        years_service > 30 ~ as.Date(paste0(2020 + sample(0:4, n, replace = TRUE), 
+                                              "-", 
+                                              sample(1:12, n, replace = TRUE, prob = rep(1/12, 12)),
+                                              "-01")),
+        TRUE ~ NA_Date_
+      )
+    )
+  
+  return(trs)
+}
+
+# Create Education Agency Data (TEA - Texas Education Agency)
+create_tea_data <- function(trs, n = 500, num_matches = 100, corruption_rate = 0.2) {
+  
+  first_names <- c("John", "Maria", "Robert", "Jennifer", "Michael", "Sarah",
+                   "David", "Patricia", "James", "Linda", "Daniel", "Barbara",
+                   "Jon", "Mary", "Rob", "Jen", "Mike", "Sara")  # Include variations
+  last_names <- c("Smith", "Smithe", "Smyth", "Johnson", "Jonson", "Williams", 
+                  "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", 
+                  "Martinez", "Hernandez", "Lopez", "Sanchez")
+  
+  tea <- tibble(
+    record_id = paste0("TEA_", 1:n),
+    first_name = sample(first_names, n, replace = TRUE),
+    last_name = sample(last_names, n, replace = TRUE),
+    dob = sample(seq(as.Date("1950-01-01"), as.Date("1985-12-31"), by = "day"), n),
+    certification = sample(c("Science", "Math", "English", "Social Studies", "Special Ed"), n, replace = TRUE),
+    school_district = sample(paste0("District_", 1:50), n, replace = TRUE),
+    hire_date = sample(seq(as.Date("1990-01-01"), as.Date("2020-12-31"), by = "day"), n)
+  )
+  
+  # Make the first num_matches TEA records true matches of TRS_1..TRS_num_matches.
+  # The remaining TEA records are unrelated people (true non-matches).
+  tea$first_name[1:num_matches] <- trs$first_name[1:num_matches]
+  tea$last_name[1:num_matches] <- trs$last_name[1:num_matches]
+  tea$dob[1:num_matches] <- trs$dob[1:num_matches]
+
+  # Introduce data quality issues in the matched records only
+  # About 20% of matched records have corruption or variation
+  corruption_indices <- sample(1:num_matches, size = round(num_matches * corruption_rate), replace = FALSE)
+  
+  for (idx in corruption_indices) {
+    flip <- sample(1:3, 1)
+    
+    if (flip == 1) {
+      # Introduce name variation
+      tea$first_name[idx] <- abbreviate(tea$first_name[idx], minlength = 3)
+    } else if (flip == 2) {
+      # Introduce small typo in last name
+      last_chars <- nchar(tea$last_name[idx])
+      if (last_chars > 1) {
+        typo_pos <- sample(1:last_chars, 1)
+        wrong_char <- sample(letters[!(letters %in% unlist(strsplit(tea$last_name[idx], "")))], 1)
+        tea$last_name[idx] <- paste0(
+          substr(tea$last_name[idx], 1, typo_pos - 1),
+          wrong_char,
+          substr(tea$last_name[idx], typo_pos + 1, last_chars)
+        )
+      }
+    } else {
+      # Shift DOB slightly (data entry error)
+      tea$dob[idx] <- tea$dob[idx] + sample(c(-1, 1), 1)
+    }
+  }
+  
+  return(tea)
+}
+
+# Create a subset of KNOWN matches for validation
+create_validation_set <- function(trs, tea, num_matches = 100) {
+  
+  # Take first 100 records from TRS
+  trs_subset <- trs %>% slice(1:num_matches)
+  
+  # These are the "true" matches in TEA
+  true_matches <- tea %>%
+    slice(1:num_matches) %>%
+    rename_with(~paste0("tea_", .), everything()) %>%
+    rename(tea_record_id = tea_record_id)
+  
+  # Create ground truth
+  validation <- tibble(
+    trs_record_id = trs_subset$record_id,
+    tea_record_id = true_matches$tea_record_id,
+    is_match = TRUE
+  )
+  
+  return(validation)
+}
+standardize_names <- function(name) {
+  name %>%
+    tolower() %>%              # Convert to lowercase
+    str_trim() %>%             # Remove leading/trailing whitespace
+    str_squish() %>%           # Remove extra internal whitespace
+    str_replace_all("[^a-z ]", "")  # Remove punctuation/special characters
+}
+
+standardize_date <- function(date_col) {
+  as.Date(date_col)
+}
+deterministic_linkage <- function(data_a, data_b, 
+                                  id_col_a = "record_id", 
+                                  id_col_b = "record_id") {
+  
+  log_info("Starting deterministic linkage...")
+  
+  matches <- tibble()
+  remaining_a <- data_a
+  remaining_b <- data_b
+  
+  # RULE 1: Exact match on last name + first name + DOB
+  # (Highest confidence)
+  log_info("Applying Rule 1: Last name + First name + DOB")
+  
+  rule1 <- remaining_a %>%
+    inner_join(
+      remaining_b,
+      by = c("last_name_std" = "last_name_std",
+             "first_name_std" = "first_name_std",
+             "dob_std" = "dob_std"),
+      suffix = c("_a", "_b")
+    ) %>%
+    mutate(
+      rule_applied = "Rule_1_FullName_DOB",
+      confidence = 0.99
+    ) %>%
+    select(!!sym(paste0(id_col_a, "_a")), 
+           !!sym(paste0(id_col_b, "_b")), 
+           rule_applied, confidence)
+  
+  matches <- bind_rows(matches, rule1)
+  
+  # Remove matched records
+  # Matched IDs come back as record_id_a / record_id_b (from the suffixes)
+  remaining_a <- anti_join(remaining_a, rule1, by = setNames("record_id_a", id_col_a))
+  remaining_b <- anti_join(remaining_b, rule1, by = setNames("record_id_b", id_col_b))
+  
+  log_info(paste("Rule 1 found", nrow(rule1), "matches"))
+  
+  # RULE 2: Last name + Last name initial + DOB
+  # (For records where first name varies slightly)
+  log_info("Applying Rule 2: Last name + First initial + DOB")
+  
+  rule2 <- remaining_a %>%
+    inner_join(
+      remaining_b,
+      by = c("last_name_std" = "last_name_std",
+             "first_initial" = "first_initial",
+             "dob_std" = "dob_std"),
+      suffix = c("_a", "_b")
+    ) %>%
+    mutate(
+      rule_applied = "Rule_2_LastName_Initial_DOB",
+      confidence = 0.95
+    ) %>%
+    select(record_id_a, record_id_b, rule_applied, confidence)
+
+  matches <- bind_rows(matches, rule2)
+  remaining_a <- anti_join(remaining_a, rule2, by = setNames("record_id_a", id_col_a))
+  remaining_b <- anti_join(remaining_b, rule2, by = setNames("record_id_b", id_col_b))
+  
+  log_info(paste("Rule 2 found", nrow(rule2), "matches"))
+  
+  # RULE 3: Last name + First name + DOB within 1 day
+  # (For data entry errors on DOB)
+  log_info("Applying Rule 3: Last name + First name + DOB (±1 day)")
+  
+  rule3 <- remaining_a %>%
+    cross_join(remaining_b, suffix = c("_a", "_b")) %>%
+    filter(
+      last_name_std_a == last_name_std_b,
+      first_name_std_a == first_name_std_b,
+      abs(as.numeric(difftime(dob_std_a, dob_std_b, units = "days"))) <= 1
+    ) %>%
+    select(record_id_a, record_id_b) %>%
+    mutate(
+      rule_applied = "Rule_3_DOBFlex",
+      confidence = 0.90
+    )
+
+  if (nrow(rule3) > 0) {
+    # Remove duplicates (keep first match only)
+    rule3 <- rule3 %>% distinct(record_id_a, .keep_all = TRUE)
+    matches <- bind_rows(matches, rule3)
+    remaining_a <- anti_join(remaining_a, rule3, by = setNames("record_id_a", id_col_a))
+    remaining_b <- anti_join(remaining_b, rule3, by = setNames("record_id_b", id_col_b))
+  }
+  
+  log_info(paste("Rule 3 found", nrow(rule3), "matches"))
+  
+  result <- list(
+    matches = matches,
+    remaining_a = remaining_a,
+    remaining_b = remaining_b,
+    summary = tibble(
+      Rule = c("Rule 1", "Rule 2", "Rule 3"),
+      Matches = c(nrow(rule1), nrow(rule2), nrow(rule3))
+    )
+  )
+  
+  return(result)
+}
+
+```
+
+## 1. Reading responses
+
+**Fellegi–Sunter.** The model estimates the distribution of comparison patterns conditional on true match status, including agreement probabilities among matches and nonmatches. Unlike the workshop's fixed weighted similarity score, the resulting likelihood ratios provide evidence for or against a match and can support probabilistic classification under model assumptions.
+
+**Unique identifiers.** Reliable shared unique identifiers permit direct linkage without inferring identity from noisy personal attributes. Records lacking such identifiers require probabilistic comparison because names and birth dates can disagree for the same person or coincide for different people.
+
+**Validation.** The answer key is complete by construction for this simulation. Without it, conclusions would require credible independent validation, representative reviewed pairs, and assessment of model assumptions and differential error rates.
+
+## 2. Build
+
+```{r}
+ids <- c("record_id_a", "record_id_b")
+standardize <- function(x) {
+  x %>% mutate(first_name_std = standardize_names(first_name),
+               last_name_std = standardize_names(last_name),
+               first_initial = substr(first_name_std, 1, 1),
+               dob_std = standardize_date(dob))
+}
+fields <- function(x, suffix) {
+  x %>% transmute(record_id = record_id, last = last_name_std,
+                  first = first_name_std, dob = dob_std,
+                  initial = substr(last_name_std, 1, 1)) %>%
+    rename_with(~paste0(.x, suffix))
+}
+score_pairs <- function(x) {
+  x %>% mutate(last_name_sim = 1-stringdist(last_a,last_b,method="jw"),
+               first_name_sim = 1-stringdist(first_a,first_b,method="jw"),
+               dob_sim = case_when(abs(as.numeric(dob_a-dob_b)) == 0 ~ 1,
+                                   abs(as.numeric(dob_a-dob_b)) == 1 ~ .95,
+                                   TRUE ~ 0),
+               match_score = .4*last_name_sim+.3*first_name_sim+.3*dob_sim)
+}
+metrics <- function(pred, key, universe=250000) {
+  pred <- distinct(select(pred, all_of(ids)))
+  tp <- nrow(semi_join(pred,key,by=ids))
+  fp <- nrow(pred)-tp; fn <- nrow(key)-tp
+  tibble(TP=tp,FP=fp,FN=fn,TN=universe-tp-fp-fn,Links=nrow(pred),
+         Precision=ifelse(tp+fp>0,tp/(tp+fp),NA_real_),
+         Recall=tp/(tp+fn),F1=2*tp/(2*tp+fp+fn))
+}
+run_scenario <- function(rate) {
+  set.seed(42)
+  trs <- create_trs_data(500)
+  tea <- create_tea_data(trs,500,corruption_rate=rate)
+  key <- create_validation_set(trs,tea) %>%
+    transmute(record_id_a=trs_record_id,record_id_b=tea_record_id)
+  a <- standardize(trs); b <- standardize(tea)
+  invisible(capture.output(det <- deterministic_linkage(a,b)))
+  da <- fields(det$remaining_a,"_a"); db <- fields(det$remaining_b,"_b")
+  all <- score_pairs(cross_join(da,db))
+  det_links <- select(det$matches,all_of(ids))
+  prob <- filter(all,match_score>.95)
+  combined <- bind_rows(det_links,select(prob,all_of(ids)))
+  list(a=a,b=b,key=key,det=det,det_links=det_links,da=da,db=db,all=all,
+       summary=bind_cols(tibble(Corruption=rate,Rule1=det$summary$Matches[1],
+         Rule2=det$summary$Matches[2],Rule3=det$summary$Matches[3],
+         Probabilistic=nrow(prob),Review=sum(all$match_score>=.85 & all$match_score<=.95)),
+         metrics(combined,key)))
+}
+scenarios <- map(c(.10,.20,.40),run_scenario)
+corruption <- map_dfr(scenarios,"summary")
+knitr::kable(corruption,digits=4)
+s <- scenarios[[2]]
+key <- s$key; det_links <- s$det_links
+```
+
+### 2a. Corruption experiments
+
+Recall falls from 99% to 93% as the corruption rate increases from 10% to 40%, while precision remains 100%. Recall changes most because the conservative decision rule rejects more genuine pairs as their identifying fields deteriorate. Flexible deterministic rules compensate for some but not all of the loss of exact matches.
+
+```{r}
+corruption %>% select(Corruption,Precision,Recall,F1) %>%
+  pivot_longer(-Corruption,names_to="Metric",values_to="Value") %>%
+  ggplot(aes(Corruption,Value,color=Metric))+geom_line()+geom_point()+
+  scale_x_continuous(labels=scales::percent)+
+  scale_y_continuous(labels=scales::percent)+theme_minimal()
+```
+
+### 2b. Complete answer key
+
+```{r}
+legacy_curve <- function(k) {
+  map_dfr(seq(.70,.99,by=.05),function(t) {
+    metrics(filter(s$all,match_score>=t),k) %>% mutate(Threshold=t,.before=1)
+  })
+}
+old_curve <- legacy_curve(slice_head(key,n=100))
+full_curve <- legacy_curve(key)
+knitr::kable(full_curve,digits=4)
+identical(old_curve,full_curve)
+```
+
+The curve does not move because the complete key contains exactly 100 matches. Truncation would be misleading in a larger real validation set because genuine matches outside the selected rows could be counted as false positives. The original curve evaluates only probabilistic links; Section 3 instead evaluates the combined pipeline.
+
+### 2c. Blocking
+
+```{r}
+# Block before computing similarities; retain both initial columns.
+blocked <- inner_join(s$da,s$db,by=c("initial_a"="initial_b"),
+                      keep=TRUE,relationship="many-to-many") %>% score_pairs()
+true_before <- semi_join(s$all,key,by=ids)
+true_after <- semi_join(blocked,key,by=ids)
+original_links <- bind_rows(det_links,select(filter(blocked,match_score>.95),all_of(ids)))
+knitr::kable(tibble(CandidatesBefore=nrow(s$all),CandidatesAfter=nrow(blocked),
+  Reduction=1-nrow(blocked)/nrow(s$all),TrueExcluded=nrow(anti_join(true_before,true_after,by=ids)),
+  RecallBefore=s$summary$Recall,RecallAfter=metrics(original_links,key)$Recall),digits=4)
+```
+
+Blocking reduces 165,649 candidates to 19,030 (88.51%), retains all seven true candidates, and leaves recall at 97%. The original experiment filtered already-scored pairs; this implementation blocks before scoring, while retaining the unblocked benchmark for comparison. Runtime savings were not measured.
+
+### 2d. Data-driven weights
+
+```{r}
+pairs <- cross_join(fields(s$a,"_a"),fields(s$b,"_b")) %>%
+  left_join(mutate(key,truth=TRUE),by=ids) %>%
+  mutate(truth=replace_na(truth,FALSE),last_agree=last_a==last_b,
+         first_agree=first_a==first_b,dob_agree=dob_a==dob_b)
+agreement <- c("last_agree","first_agree","dob_agree")
+m <- colMeans(pairs[pairs$truth,agreement]); u <- colMeans(pairs[!pairs$truth,agreement])
+w <- log(m/u); w <- w/sum(w)
+knitr::kable(tibble(Field=c("Last name","First name","Date of birth"),
+  Original=c(.4,.3,.3),m=m,u=u,LogWeight=log(m/u),Weight=w),digits=6)
+weighted <- blocked %>% mutate(new_score=w[1]*last_name_sim+w[2]*first_name_sim+w[3]*dob_sim)
+get_links <- function(t,score="new_score") {
+  bind_rows(det_links,select(filter(weighted,.data[[score]]>t),all_of(ids))) %>% distinct()
+}
+knitr::kable(bind_rows(metrics(original_links,key),metrics(get_links(.95),key),
+  .id="Model") %>% mutate(Model=c("Original","Data-driven")),digits=4)
+```
+
+Birth date receives 64.43% of the weight, compared with 17.54% for surname and 18.03% for first name. Recall rises from 97% to 100% with no loss of precision. Normalized log agreement ratios are used as similarity weights, not as a complete Fellegi–Sunter likelihood model. Estimation and evaluation use the same key.
+
+## 3. Calibration
+
+```{r}
+threshold_results <- map_dfr(seq(.70,.99,by=.01),function(t) {
+  metrics(get_links(t),key) %>% mutate(Threshold=t,.before=1)
+})
+knitr::kable(threshold_results,digits=4)
+chosen <- .95
+```
+
+```{r}
+#| label: fig-threshold
+#| fig-cap: "Combined linkage performance across thresholds; dashed line marks 0.95."
+threshold_results %>% select(Threshold,Precision,Recall,F1) %>%
+  pivot_longer(-Threshold,names_to="Metric",values_to="Value") %>%
+  ggplot(aes(Threshold,Value,color=Metric,linetype=Metric))+
+  geom_line(linewidth=1)+geom_point(size=1.5)+geom_vline(xintercept=chosen,linetype=2)+
+  scale_y_continuous(labels=scales::percent)+theme_minimal()+theme(legend.position="bottom")
+```
+
+Thresholds 0.89–0.97 achieve perfect observed performance. I retain 0.95 to prioritize precision and avoid false links that could expose or misattribute personal information. Scores strictly greater than 0.95 are automatically linked; scores from 0.85 through 0.95 are reviewed rather than accepted.
+
+```{r}
+review <- filter(weighted,new_score>=.85,new_score<=chosen)
+review_tp <- nrow(semi_join(review,key,by=ids))
+knitr::kable(tibble(ReviewPairs=nrow(review),TrueMatches=review_tp,
+  FalseMatches=nrow(review)-review_tp,ShareCorrect=review_tp/nrow(review)))
+```
+
+Both review pairs are nonmatches; neither should be accepted based on the key. A real reviewer would need independent evidence.
+
+## 4. Error analysis
+
+```{r}
+final <- get_links(chosen)
+final_metrics <- metrics(final,key)
+knitr::kable(final_metrics)
+stopifnot(!anyDuplicated(final$record_id_a),!anyDuplicated(final$record_id_b))
+```
+
+There are no false positives or false negatives at the chosen threshold, so ten examples of each cannot be listed. The following supplementary diagnostics show all available errors under alternative rules, not errors in the final model.
+
+```{r}
+diagnostic <- score_pairs(pairs) %>% mutate(new_score=w[1]*last_name_sim+w[2]*first_name_sim+w[3]*dob_sim)
+errors <- function(pred,type,score="new_score") {
+  e <- if(type=="FP") anti_join(pred,key,by=ids) else anti_join(key,pred,by=ids)
+  ww <- if(score=="new_score") w else c(.4,.3,.3)
+  e %>% left_join(diagnostic,by=ids) %>%
+    mutate(ResponsibleField=case_when(
+      ww[1]*(1-last_name_sim)>=pmax(ww[2]*(1-first_name_sim),ww[3]*(1-dob_sim)) ~ "Last name",
+      ww[2]*(1-first_name_sim)>=ww[3]*(1-dob_sim) ~ "First name",TRUE ~ "Date of birth"),
+      Cause=if(type=="FP") "Unrelated similar records" else "Surname discrepancy or typo") %>%
+    select(all_of(ids),last_name_sim,first_name_sim,dob_sim,Score=all_of(score),ResponsibleField,Cause) %>% arrange(desc(Score))
+}
+low_fp <- errors(get_links(.70),"FP")
+high_fn <- errors(get_links(.99),"FN")
+original_fn <- errors(original_links,"FN","match_score")
+knitr::kable(low_fp,digits=3)
+knitr::kable(high_fn,digits=3)
+knitr::kable(original_fn,digits=3)
+knitr::kable(bind_rows(low_fp %>% mutate(Scenario="0.70 FP"),high_fn %>% mutate(Scenario="0.99 FN"),original_fn %>% mutate(Scenario="Original FN")) %>% count(Scenario,Cause))
+```
+
+The four false positives have near-agreement on birth date but substantial first-name differences. The seven false negatives at 0.99 have surname discrepancies despite exact agreement on the other fields. Three of these are also missed by the original weights. The cause labels are interpretations of the observed comparison patterns; they are not independent adjudications.
+
+```{r}
+cm <- matrix(c(final_metrics$TP,final_metrics$FP,final_metrics$FN,final_metrics$TN),2,byrow=TRUE,
+  dimnames=list(Predicted=c("Match","Nonmatch"),Actual=c("Match","Nonmatch")))
+knitr::kable(cm)
+prob <- select(filter(weighted,new_score>chosen),all_of(ids))
+method_table <- bind_rows(metrics(det_links,key),metrics(prob,key),metrics(final,key)) %>%
+  mutate(Method=c("Deterministic","Probabilistic only","Combined"),.before=1)
+knitr::kable(method_table,digits=4)
+knitr::kable(bind_rows(metrics(det_links,key),metrics(original_links,key),metrics(get_links(.70),key),
+  metrics(get_links(.99),key),metrics(final,key)) %>%
+  mutate(Method=c("Deterministic","Original weights","Threshold 0.70","Threshold 0.99","Final"),
+         NetBias=Links-nrow(key),PercentBias=100*NetBias/nrow(key)) %>%
+  select(Method,Links,FP,FN,NetBias,PercentBias))
+```
+
+The probabilistic step adds seven true links and zero false links. The optional EM extension was not undertaken.
+
+## 5. Report for a non-specialist reader
+
+### Research question and approach
+
+This exercise asks how many individuals appear in both the Teacher Retirement System (TRS) and Texas Education Agency (TEA) administrative files. Linking these sources could help researchers examine the relationship between employment, certification and retirement histories. The files used here are simulated, however, so the results illustrate a method rather than describe actual Texas educators. Each file contains 500 records, with 100 known overlapping individuals. The task is to recover those overlaps without using the record identifiers as matching evidence.
+
+I first standardized names and dates of birth. Deterministic linkage then applied three rules in sequence: exact agreement on full name and birth date, agreement on surname, first initial and birth date, and agreement on full name with a birth date difference of no more than one day. Once records were linked, they were removed from the remaining candidate pool. This stage recovered 93 true matches without false positives in the baseline simulation.
+
+The remaining records were compared using a probabilistic-style similarity score. To limit unnecessary comparisons, I required the first letter of the standardized surname to agree. This reduced the candidate pool by 88.51% without excluding any genuine remaining matches in this particular simulation. The reduction is important for large administrative files, where comparing every possible pair can be expensive. Nevertheless, a first-letter error could make a genuine pair unreachable, so blocking must be validated rather than assumed harmless.
+
+### Choosing weights and a decision threshold
+
+The original scoring rule assigns 40% of the weight to surname and 30% each to first name and birth date. I replaced these weights with normalized log ratios of agreement probabilities among known matches and nonmatches. Birth date received approximately 64% of the weight because unrelated records rarely shared an exact birth date. The resulting score is still a weighted similarity measure, not a calibrated probability that two records describe the same individual.
+
+I evaluated thresholds from 0.70 through 0.99 using the full answer key. The threshold curve in Section 3 shows that values from 0.89 to 0.97 recover all 100 genuine matches without false positives. I selected 0.95 as a conservative automatic linking threshold. Precision is the priority because a false link could attach one person's employment or retirement information to another person. Missing a match also matters because it can understate population overlap. Scores between 0.85 and 0.95 are reserved for review; both pairs in this band were nonmatches in the simulation.
+
+### Results and implications
+
+```{r}
+knitr::kable(select(method_table,Method,Precision,Recall,F1),digits=4)
+```
+
+The combined approach recovered all 100 true matches. The probabilistic stage contributed seven additional correct links beyond deterministic matching, with no additional false links. Its standalone recall is 7% relative to the full answer key, but it recovered every true match remaining after the deterministic stage. The final confusion matrix contains 100 true positives, 249,900 true negatives and no errors.
+
+The corruption experiments show why data quality matters. Increasing the nominal corruption rate from 10% to 40% reduced recall under the original weights from 99% to 93%, even though precision remained perfect. Under the original baseline weights, three genuine pairs were missed because surname similarities were insufficient to cross the threshold. Data-driven weights recovered these pairs by giving greater importance to their exact birth-date agreement.
+
+The downstream count also depends on the decision rule. Deterministic linkage alone identifies 93 pairs, understating the true overlap by seven. The original weighted approach identifies 97, understating it by three. A permissive threshold of 0.70 produces 104 linked pairs, four more than the true overlap, while 0.99 produces only 93. These alternative counts illustrate pair-count bias; interpreting them as distinct people additionally requires one-to-one linkage. The final model has 100 distinct records from each source and therefore correctly estimates the simulated overlap.
+
+### Limitations
+
+Perfect observed performance should not be interpreted as evidence that this method will work perfectly in real administrative data. The simulation has a restricted name pool, complete identifying fields and relatively simple corruption patterns. It does not represent missing birth dates, name changes, transliteration, duplicate identities or complex institutional differences in data collection. People with common names or more frequently corrupted records may face higher linkage error rates, potentially biasing comparisons across demographic groups. The high birth-date weight could also be problematic where birth dates are systematically inaccurate.
+
+The answer key is reliable here because it was constructed by the simulation. If it contained incorrect or missing matches, measured precision and recall would themselves be unreliable. Moreover, the same key was used to estimate weights, select a threshold and evaluate performance, making the results in-sample. Independent validation and subgroup-specific error assessment would be necessary before applying the method to actual records. Finally, a linked file establishes a proposed correspondence between records; it does not establish causal relationships between employment, certification and retirement outcomes.
+
+## 6. Data note and reproducibility
+
+**Source:** Fictional TRS and TEA files generated by the course workshop, 500 records each, seed 42, 100 known matches. Nominal corruption rates: 10%, 20% and 40%; the final model uses 20%. Some selected corruption operations may leave a field unchanged.
+
+**Method:** Three deterministic rules, surname-initial blocking, Jaro similarity using the workshop's `stringdist` defaults, birth-date similarity of 1 for exact agreement, 0.95 for a one-day difference and 0 otherwise. Normalized log agreement-ratio weights; automatic linkage above 0.95 and review from 0.85 through 0.95. True negatives are counted over all 250,000 possible pairs, not only the union of predictions and the key.
+
+**Selection and gaps:** The key identifies the first 100 simulated pairs by construction; IDs are used only for bookkeeping and evaluation. The simulation excludes realistic missingness, complex duplicates and differential corruption across groups. The weights and thresholds have not been validated out of sample. No raw names or birth dates are displayed in the report.
+
+**AI assistance:** ChatGPT assisted with drafting the reading responses, R code modifications, diagnostic procedures, report and interpretation. The numerical findings are based on the locally executed workshop and analysis. The consolidated code and reading responses require final review against the R documentation and assigned readings before submission.
+
+## References
+
+Foster, I., Ghani, R., Jarmin, R. S., Kreuter, F., & Lane, J. (Eds.). (2020). *Big Data and Social Science*, Chapter 3, [Record Linkage](https://textbook.coleridgeinitiative.org/chap-link.html).
+
+Enamorado, T., Fifield, B., & Imai, K. (2019). Using a probabilistic model to assist merging of large-scale administrative records. *American Political Science Review*, 113(2), 353–371. <https://doi.org/10.1017/S0003055418000783>.
